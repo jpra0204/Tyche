@@ -5,6 +5,9 @@ import type {
   PaperView,
   ResearchView,
   WorkspaceConfigView,
+  NewRiskProfileForm,
+  RiskProfileForm,
+  SaveView,
   StudyKind,
   StudySummary,
   RunRequest,
@@ -30,6 +33,8 @@ export interface Api {
   getPaper(): Promise<PaperView>;
   getResearch(): Promise<ResearchView>;
   getConfig(): Promise<WorkspaceConfigView>;
+  saveRiskProfile(name: string, form: RiskProfileForm): Promise<SaveView>;
+  createRiskProfile(form: NewRiskProfileForm): Promise<SaveView>;
   listStudies(kind: StudyKind): Promise<StudySummary[]>;
   getStudyReport(kind: StudyKind, studyId: string): Promise<string>;
   listBacktests(): Promise<BacktestSummary[]>;
@@ -71,6 +76,15 @@ export function createApi(token: string): Api {
     return (await response.json()) as T;
   }
 
+  async function send<T>(method: "POST" | "PUT", path: string, body: unknown): Promise<T> {
+    const response = await call(path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return (await response.json()) as T;
+  }
+
   return {
     getStatus: (riskProfile) => get<StatusView>("/status", { risk_profile: riskProfile }),
     getData: () => get<DataView>("/data"),
@@ -82,20 +96,16 @@ export function createApi(token: string): Api {
     },
     getResearch: () => get<ResearchView>("/research"),
     getConfig: () => get<WorkspaceConfigView>("/config"),
+    saveRiskProfile: (name, form) =>
+      send<SaveView>("PUT", `/config/risk/${encodeURIComponent(name)}`, form),
+    createRiskProfile: (form) => send<SaveView>("POST", "/config/risk", form),
     listStudies: (kind) => get<StudySummary[]>(`/studies/${kind}`),
     getStudyReport: async (kind, studyId) => {
       const path = `/studies/${kind}/${encodeURIComponent(studyId)}/report`;
       const response = await call(path, {}, "text/html");
       return await response.text();
     },
-    startRun: async (request) => {
-      const response = await call("/runs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-      return (await response.json()) as RunView;
-    },
+    startRun: (request) => send<RunView>("POST", "/runs", request),
     getCurrentRun: () => get<RunView | null>("/runs/current"),
   };
 }

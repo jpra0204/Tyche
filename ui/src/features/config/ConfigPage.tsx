@@ -104,8 +104,9 @@ export function ConfigPage() {
         <div>
           <Title order={2}>Config</Title>
           <Text size="sm" c="dimmed">
-            Read-only: edit the files in the workspace's <code>config/</code> folder, then
-            Refresh. {config.dataUpdatedAt ? `Read ${dateTime(new Date(config.dataUpdatedAt).toISOString())}.` : ""}
+            Risk profiles are edited here (each change checked first, the old file kept);
+            everything else in the workspace's <code>config/</code> folder, by hand, then
+            Refresh. {config.dataUpdatedAt ? `Read ${dateTime(new Date(config.dataUpdatedAt).toISOString())}` : ""}
           </Text>
         </div>
         <Group>
@@ -146,7 +147,7 @@ export function ConfigPage() {
             <Check config={data} />
           </Tabs.Panel>
           <Tabs.Panel value="risk">
-            <RiskTab guardrails={data.guardrails} profiles={data.profiles} />
+            <RiskTab guardrails={data.guardrails} profiles={data.profiles} paperStarted={data.paper_started ?? false} />
           </Tabs.Panel>
           <Tabs.Panel value="strategies">
             <StrategiesTab strategies={data.strategies} cash={data.cash_budget} sweeps={data.sweeps} />

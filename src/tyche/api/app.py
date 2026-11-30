@@ -5,7 +5,8 @@ with uvicorn on ``127.0.0.1``. Routes are thin: each reads through ``tyche.runti
 ``tyche.config`` and answers with a model from ``tyche.api.models``.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
 
@@ -21,11 +22,15 @@ from tyche.api.data import read_data
 from tyche.api.models import (
     BacktestSummary,
     DataView,
+    NewRiskProfileForm,
     PaperView,
+    ProfileName,
     ResearchView,
+    RiskProfileForm,
     RunId,
     RunRequest,
     RunView,
+    SaveView,
     StatusView,
     StudyKind,
     StudySummary,
@@ -40,6 +45,13 @@ from tyche.api.workspace_config import read_workspace_config
 from tyche.config import Workspace
 from tyche.core.ports import Clock
 from tyche.core.risk import DEFAULT_RISK_PROFILE
+from tyche.runtime.config_edit import (
+    ConfigEditError,
+    RiskProfileValues,
+    SaveOutcome,
+    paper_started,
+    save_risk_profile,
+)
 
 HOST = "127.0.0.1"
 """The only address the console listens on (ADR-0046)."""
@@ -71,7 +83,8 @@ def create_app(
         clock: When runs start and end. Defaults to the system clock.
         program: The ``tyche`` a run starts; tests pass a stand-in.
     """
-    runner = Runner(workspace, environ, clock or SystemClock(), program)
+    clock = clock or SystemClock()
+    runner = Runner(workspace, environ, clock, program)
 
     def require_token(
         given: Annotated[str | None, Header(alias=TOKEN_HEADER)] = None,
@@ -133,6 +146,49 @@ def create_app(
         guardrails, strategies, sweeps, market profile, and each loaded file."""
         return read_workspace_config(workspace)
 
+    def may_save(paper_confirmed: bool) -> None:
+        """A save waits for any run, and asks first once paper trading has started."""
+        current = runner.current()
+        if current is not None and current.state == "running":
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"run {current.number} ({' '.join(current.argv)}) is still running; "
+                "save when it ends",
+            )
+        if not paper_confirmed and paper_started(workspace):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "paper trading has started: the next paper run trades with this change; "
+                "confirm to save it",
+            )
+
+    def saved(save: Callable[[], SaveOutcome]) -> SaveView:
+        try:
+            outcome = save()
+        except ConfigEditError as error:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
+        return SaveView(path=outcome.path, backup=outcome.backup, config_hash=outcome.config_hash)
+
+    @api.put("/config/risk/{name}", operation_id="saveRiskProfile")
+    def save_profile(name: ProfileName, form: RiskProfileForm) -> SaveView:
+        """Change a risk profile's limits: checked first, the old file kept (ADR-0047)."""
+        may_save(form.paper_confirmed)
+        return saved(lambda: save_risk_profile(workspace, name, _profile_values(form), clock=clock))
+
+    @api.post("/config/risk", operation_id="createRiskProfile", status_code=201)
+    def create_profile(form: NewRiskProfileForm) -> SaveView:
+        """Create a risk profile from a copy of another, with these limits (ADR-0047)."""
+        may_save(form.paper_confirmed)
+        return saved(
+            lambda: save_risk_profile(
+                workspace,
+                form.name,
+                _profile_values(form),
+                copy_from=form.copy_from,
+                clock=clock,
+            )
+        )
+
     @api.get("/research", operation_id="getResearch")
     def get_research() -> ResearchView:
         """What the Research page's forms offer: the sweeps, and the capital defaults."""
@@ -188,6 +244,16 @@ def create_app(
             return FileResponse(index)
 
     return app
+
+
+def _profile_values(form: RiskProfileForm) -> RiskProfileValues:
+    return RiskProfileValues(
+        risk_per_trade=Decimal(form.risk_per_trade),
+        max_open_positions=form.max_open_positions,
+        max_position_size=Decimal(form.max_position_size),
+        daily_loss_limit=Decimal(form.daily_loss_limit),
+        drawdown_kill=Decimal(form.drawdown_kill),
+    )
 
 
 def serve(app: FastAPI, port: int = DEFAULT_PORT) -> None:

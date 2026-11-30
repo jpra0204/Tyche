@@ -57,6 +57,7 @@ One short record per significant decision: the context, the decision, the altern
 | [0044](0044-reconciliation-exact-positions-broker-cash.md) | Reconciliation: exact positions and orders, the broker's cash | Accepted (Pablo, 2026-11-24) |
 | [0045](0045-the-paper-cycle.md) | The paper cycle | Accepted (Pablo, 2026-11-24) |
 | [0046](0046-a-local-web-console.md) | A local web console | Accepted (Pablo, 2026-11-25) |
+| [0047](0047-editing-the-config-from-the-console.md) | Editing the configuration from the console | Proposed |
 
 ## Template
 

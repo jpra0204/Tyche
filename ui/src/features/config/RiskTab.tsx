@@ -1,9 +1,12 @@
 // The guardrails beside every risk profile, each checked as the active one.
-import { Alert, Stack, Table, Text } from "@mantine/core";
+import { Alert, Button, Group, Stack, Table, Text } from "@mantine/core";
+import { IconPencil, IconPlus } from "@tabler/icons-react";
+import { useState } from "react";
 
 import type { GuardrailsView, ProfileCheckView } from "../../api/types";
 import { Section } from "../../components/Section";
 import { money, percent } from "../../lib/format";
+import { ProfileModal, type ProfileTarget } from "./ProfileModal";
 
 const ROWS: { label: string; profile: (p: NonNullable<ProfileCheckView["profile"]>) => string; ceiling: (g: GuardrailsView) => string }[] = [
   { label: "Risk per trade", profile: (p) => percent(p.risk_per_trade), ceiling: (g) => percent(g.max_risk_per_trade) },
@@ -16,16 +19,35 @@ const ROWS: { label: string; profile: (p: NonNullable<ProfileCheckView["profile"
 export function RiskTab({
   guardrails,
   profiles,
+  paperStarted,
 }: {
   guardrails: GuardrailsView | null | undefined;
   profiles: ProfileCheckView[];
+  paperStarted: boolean;
 }) {
   const valid = profiles.filter((p) => p.valid && p.profile);
   const invalid = profiles.filter((p) => !p.valid);
+  const [editing, setEditing] = useState<ProfileTarget | null>(null);
+  const first = valid[0]?.profile;
 
   return (
     <Stack gap="lg">
-      <Section title="Risk profiles against the guardrails">
+      <Section
+        title="Risk profiles against the guardrails"
+        aside={
+          guardrails &&
+          first && (
+            <Button
+              size="xs"
+              variant="light"
+              leftSection={<IconPlus size={14} />}
+              onClick={() => setEditing({ name: null, start: first })}
+            >
+              New profile
+            </Button>
+          )
+        }
+      >
         <Text size="sm" c="dimmed" mb="sm">
           Each profile in <code>config/risk/</code> is checked as the active one, as{" "}
           <code>tyche config check --risk-profile</code> does. No profile may pass a
@@ -38,7 +60,21 @@ export function RiskTab({
                 <Table.Th>Limit</Table.Th>
                 <Table.Th>Guardrail</Table.Th>
                 {valid.map((p) => (
-                  <Table.Th key={p.name}>{p.name}</Table.Th>
+                  <Table.Th key={p.name}>
+                    <Group gap={4} wrap="nowrap">
+                      {p.name}
+                      {guardrails && p.profile && (
+                        <Button
+                          size="compact-xs"
+                          variant="subtle"
+                          leftSection={<IconPencil size={12} />}
+                          onClick={() => p.profile && setEditing({ name: p.name, start: p.profile })}
+                        >
+                          Edit
+                        </Button>
+                      )}
+                    </Group>
+                  </Table.Th>
                 ))}
               </Table.Tr>
             </Table.Thead>
@@ -84,6 +120,16 @@ export function RiskTab({
             </Stack>
           )}
         </Section>
+      )}
+      {editing && guardrails && (
+        <ProfileModal
+          key={editing.name ?? "new"}
+          target={editing}
+          onClose={() => setEditing(null)}
+          guardrails={guardrails}
+          profiles={valid.map((p) => p.name)}
+          paperStarted={paperStarted}
+        />
       )}
     </Stack>
   );

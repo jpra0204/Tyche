@@ -77,6 +77,10 @@ Only these three can be set per strategy. The daily loss limit and the drawdown 
 
 ## Making a new profile
 
+**From the console:** **Config**, **Risk**, **New profile** (or **Edit** on a profile's column). Name it, choose the profile to copy, adjust the five limits, **Create**. Nothing is written unless the whole configuration passes its check with the change; the old file of an edited profile is kept in `config/.history/` ([the console](11-the-console.md)).
+
+**By hand:**
+
 1. Copy the default profile under a new name. Names are lower case, with digits, `_` or `-`, starting with a letter:
 
    ```bash
