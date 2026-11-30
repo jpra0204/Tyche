@@ -21,6 +21,7 @@ from tyche.api.backtests import RecordNotFoundError, list_backtests, report_html
 from tyche.api.data import read_data
 from tyche.api.models import (
     BacktestSummary,
+    BudgetsForm,
     DataView,
     NewRiskProfileForm,
     NewStrategyForm,
@@ -33,6 +34,7 @@ from tyche.api.models import (
     RunRequest,
     RunView,
     SaveView,
+    StartingCashForm,
     StatusView,
     StrategyForm,
     StudyKind,
@@ -55,7 +57,9 @@ from tyche.runtime.config_edit import (
     RiskProfileValues,
     SaveOutcome,
     paper_started,
+    save_budgets,
     save_risk_profile,
+    save_starting_cash,
     save_strategy,
 )
 
@@ -152,8 +156,9 @@ def create_app(
         guardrails, strategies, sweeps, market profile, and each loaded file."""
         return read_workspace_config(workspace)
 
-    def may_save(paper_confirmed: bool) -> None:
-        """A save waits for any run, and asks first once paper trading has started."""
+    def may_save(paper_confirmed: bool, *, paper: bool = True) -> None:
+        """A save waits for any run and, when ``paper`` (the change is one the paper run
+        trades with), asks first once paper trading has started."""
         current = runner.current()
         if current is not None and current.state == "running":
             raise HTTPException(
@@ -161,7 +166,7 @@ def create_app(
                 f"run {current.number} ({' '.join(current.argv)}) is still running; "
                 "save when it ends",
             )
-        if not paper_confirmed and paper_started(workspace):
+        if paper and not paper_confirmed and paper_started(workspace):
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
                 "paper trading has started: the next paper run trades with this change; "
@@ -215,6 +220,20 @@ def create_app(
                 workspace, form.name, _parameters(form), plugin=form.plugin, clock=clock
             )
         )
+
+    @api.put("/config/budgets", operation_id="saveBudgets")
+    def save_strategy_budgets(form: BudgetsForm) -> SaveView:
+        """Set which strategies run and each one's budget (ADR-0047)."""
+        may_save(form.paper_confirmed)
+        budgets = {key: Decimal(value) for key, value in form.budgets.items()}
+        return saved(lambda: save_budgets(workspace, budgets, clock=clock))
+
+    @api.put("/config/starting-cash", operation_id="saveStartingCash")
+    def save_backtest_cash(form: StartingCashForm) -> SaveView:
+        """Set the backtests' starting cash; never the holdout (ADR-0047)."""
+        may_save(False, paper=False)
+        amount = Decimal(form.amount)
+        return saved(lambda: save_starting_cash(workspace, amount, clock=clock))
 
     @api.get("/research", operation_id="getResearch")
     def get_research() -> ResearchView:

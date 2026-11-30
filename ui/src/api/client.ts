@@ -11,6 +11,8 @@ import type {
   PluginsView,
   StrategyForm,
   NewStrategyForm,
+  BudgetsForm,
+  StartingCashForm,
   StudyKind,
   StudySummary,
   RunRequest,
@@ -41,6 +43,8 @@ export interface Api {
   getPlugins(): Promise<PluginsView>;
   saveStrategy(name: string, form: StrategyForm): Promise<SaveView>;
   createStrategy(form: NewStrategyForm): Promise<SaveView>;
+  saveBudgets(form: BudgetsForm): Promise<SaveView>;
+  saveStartingCash(form: StartingCashForm): Promise<SaveView>;
   listStudies(kind: StudyKind): Promise<StudySummary[]>;
   getStudyReport(kind: StudyKind, studyId: string): Promise<string>;
   listBacktests(): Promise<BacktestSummary[]>;
@@ -109,6 +113,8 @@ export function createApi(token: string): Api {
     saveStrategy: (name, form) =>
       send<SaveView>("PUT", `/config/strategies/${encodeURIComponent(name)}`, form),
     createStrategy: (form) => send<SaveView>("POST", "/config/strategies", form),
+    saveBudgets: (form) => send<SaveView>("PUT", "/config/budgets", form),
+    saveStartingCash: (form) => send<SaveView>("PUT", "/config/starting-cash", form),
     listStudies: (kind) => get<StudySummary[]>(`/studies/${kind}`),
     getStudyReport: async (kind, studyId) => {
       const path = `/studies/${kind}/${encodeURIComponent(studyId)}/report`;

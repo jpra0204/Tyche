@@ -69,6 +69,16 @@ class TestSetValues:
         assert data["backtest"] == {"x": 1}
         assert "# one line each" in text
 
+    def test_removes_a_key_and_keeps_the_rest(self) -> None:
+        text = '[strategies]\n# one line each\nbuy_and_hold = "0.5"\ntrend_rotation = "0.5"\n'
+
+        changed = set_values(
+            text, {"buy_and_hold": "1.0"}, table="strategies", remove=["trend_rotation", "x"]
+        )
+
+        assert tomllib.loads(changed) == {"strategies": {"buy_and_hold": "1.0"}}
+        assert "# one line each" in changed
+
     def test_a_missing_table_is_added(self) -> None:
         text = set_values("a = 1\n", {"starting_cash": "1000"}, table="backtest")
 

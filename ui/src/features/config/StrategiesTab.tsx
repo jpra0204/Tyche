@@ -7,6 +7,7 @@ import type { StrategyDetailView, SweepView } from "../../api/types";
 import { Field, Section } from "../../components/Section";
 import { percent } from "../../lib/format";
 import { Settings } from "./Settings";
+import { BudgetsModal } from "./BudgetsModal";
 import { StrategyModal, type StrategyTarget } from "./StrategyModal";
 import { usePlugins } from "./useConfig";
 
@@ -94,29 +95,35 @@ export function StrategiesTab({
 }) {
   const plugins = usePlugins();
   const [editing, setEditing] = useState<StrategyTarget | null>(null);
+  const [budgeting, setBudgeting] = useState(false);
   const known = new Set(plugins.data?.plugins.map((p) => p.name) ?? []);
 
   return (
     <Stack gap="lg">
       <Group justify="space-between">
         <Group gap="xs">
-        <Text size="sm" c="dimmed">
-          Budgets are fractions of equity, from <code>config/tyche.toml</code>.
-        </Text>
+          <Text size="sm" c="dimmed">
+            Budgets are fractions of equity, from <code>config/tyche.toml</code>.
+          </Text>
           {cash && <Badge variant="outline">cash {percent(cash)}</Badge>}
         </Group>
-        {plugins.data && plugins.data.plugins.length > 0 && (
-          <Button
-            size="xs"
-            variant="light"
-            leftSection={<IconPlus size={14} />}
-            onClick={() =>
-              setEditing({ name: null, plugin: plugins.data.plugins[0]?.name ?? "", parameters: {} })
-            }
-          >
-            New strategy
+        <Group gap="xs">
+          <Button size="xs" variant="light" onClick={() => setBudgeting(true)}>
+            Budgets…
           </Button>
-        )}
+          {plugins.data && plugins.data.plugins.length > 0 && (
+            <Button
+              size="xs"
+              variant="light"
+              leftSection={<IconPlus size={14} />}
+              onClick={() =>
+                setEditing({ name: null, plugin: plugins.data.plugins[0]?.name ?? "", parameters: {} })
+              }
+            >
+              New strategy
+            </Button>
+          )}
+        </Group>
       </Group>
       <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
         {strategies.map((s) => (
@@ -150,6 +157,13 @@ export function StrategiesTab({
           target={editing}
           onClose={() => setEditing(null)}
           plugins={plugins.data}
+          paperStarted={paperStarted}
+        />
+      )}
+      {budgeting && (
+        <BudgetsModal
+          strategies={strategies}
+          onClose={() => setBudgeting(false)}
           paperStarted={paperStarted}
         />
       )}

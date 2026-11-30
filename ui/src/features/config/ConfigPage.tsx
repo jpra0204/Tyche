@@ -14,14 +14,16 @@ import {
   Title,
 } from "@mantine/core";
 import { IconAlertTriangle, IconCircleCheck, IconRefresh } from "@tabler/icons-react";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 
 import type { MarketView, WorkspaceConfigView } from "../../api/types";
 import { ErrorAlert } from "../../components/ErrorAlert";
 import { Field, Section } from "../../components/Section";
-import { dateTime, percent } from "../../lib/format";
+import { dateTime, money, percent } from "../../lib/format";
 import { RiskTab } from "./RiskTab";
 import { Settings } from "./Settings";
+import { StartingCashModal } from "./StartingCashModal";
 import { StrategiesTab } from "./StrategiesTab";
 import { useConfig } from "./useConfig";
 
@@ -68,8 +70,10 @@ function Check({ config }: { config: WorkspaceConfigView }) {
 }
 
 function Market({ market }: { market: MarketView }) {
+  const [editing, setEditing] = useState(false);
   return (
     <Section title={`Market profile ${market.name}`}>
+      {editing && <StartingCashModal market={market} onClose={() => setEditing(false)} />}
       <Stack gap={4}>
         <Field label="Cash currencies">{market.cash_currencies.join(", ")}</Field>
         <Field label="Calendars">{market.calendars.join(", ")}</Field>
@@ -77,7 +81,14 @@ function Market({ market }: { market: MarketView }) {
         <Field label="Benchmark">{market.benchmark}</Field>
         <Field label="Rebalance band">{percent(market.rebalance_band)}</Field>
         <Field label="Price buffer">{percent(market.price_buffer)}</Field>
-        <Field label="Starting cash">{market.starting_cash} (backtests)</Field>
+        <Field label="Starting cash">
+          <Group gap="xs">
+            {money(market.starting_cash_amount, market.currency)} (backtests)
+            <Button size="compact-xs" variant="subtle" onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+          </Group>
+        </Field>
         <Field label="Holdout starts">
           {market.holdout_starts}: no backtest may reach it, and it never moves later
         </Field>
@@ -104,9 +115,9 @@ export function ConfigPage() {
         <div>
           <Title order={2}>Config</Title>
           <Text size="sm" c="dimmed">
-            Risk profiles and strategies are edited here (each change checked first, the old
-            file kept); everything else in the workspace's <code>config/</code> folder, by
-            hand, then Refresh. {config.dataUpdatedAt ? `Read ${dateTime(new Date(config.dataUpdatedAt).toISOString())}` : ""}
+            Risk profiles, strategies, budgets and the backtests' starting cash are edited
+            here, each change checked first and the old file kept. The guardrails, the
+            holdout, the market profile and the costs stay in their files. {config.dataUpdatedAt ? `Read ${dateTime(new Date(config.dataUpdatedAt).toISOString())}` : ""}
           </Text>
         </div>
         <Group>

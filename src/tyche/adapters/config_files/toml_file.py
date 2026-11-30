@@ -6,7 +6,7 @@ lines and key order, and writes it back unchanged except for the values set.
 """
 
 import shutil
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from pathlib import Path
 
@@ -23,8 +23,15 @@ class TomlEditError(Exception):
     """The text is not valid TOML, or a table named is not a table."""
 
 
-def set_values(text: str, values: Mapping[str, Value], *, table: str | None = None) -> str:
-    """``text`` with each key in ``values`` set, at the top or in ``[table]``.
+def set_values(
+    text: str,
+    values: Mapping[str, Value],
+    *,
+    table: str | None = None,
+    remove: Iterable[str] = (),
+) -> str:
+    """``text`` with each key in ``values`` set, at the top or in ``[table]``, and each key
+    in ``remove`` taken out of it (with its own line's comment; a key not there is fine).
 
     A key already there keeps its place and its comments, and one whose value is already
     equal is left exactly as written; a new key is added at the end of its table. A
@@ -45,6 +52,9 @@ def set_values(text: str, values: Mapping[str, Value], *, table: str | None = No
         if not isinstance(found, Table):
             raise TomlEditError(f"{table} is not a table")
         target = found
+    for key in remove:
+        if key in target:
+            del target[key]
     for key, value in values.items():
         current = target.get(key)
         if current is not None and _plain(current) == _plain(value):

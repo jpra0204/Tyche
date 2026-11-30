@@ -12,7 +12,9 @@ from tyche.core.sim import SimClock
 from tyche.runtime.config_edit import (
     ConfigEditError,
     RiskProfileValues,
+    save_budgets,
     save_risk_profile,
+    save_starting_cash,
     save_strategy,
 )
 
@@ -239,3 +241,73 @@ class TestCreatingAStrategy:
     def test_refuses_a_name_that_cannot_be_a_file(self, workspace: Workspace, name: str) -> None:
         with pytest.raises(ConfigEditError, match="cannot name a strategy"):
             save_strategy(workspace, name, QQQ, plugin="buy_and_hold", clock=NOW)
+
+
+class TestBudgets:
+    def test_sets_which_strategies_run(self, workspace: Workspace) -> None:
+        outcome = save_budgets(
+            workspace,
+            {"buy_and_hold": Decimal("0.5"), "trend_rotation": Decimal("0.3")},
+            clock=NOW,
+        )
+
+        assert load_config(workspace).budgets == {
+            "buy_and_hold": Decimal("0.5"),
+            "trend_rotation": Decimal("0.3"),
+        }
+        assert outcome.path == "config/tyche.toml"
+        assert outcome.backup == "config/.history/20261129T150000000000Z-config-tyche.toml"
+
+    def test_a_strategy_left_out_stops_running_and_keeps_its_file(
+        self, workspace: Workspace
+    ) -> None:
+        save_budgets(workspace, {"trend_rotation": Decimal("1")}, clock=NOW)
+
+        assert list(load_config(workspace).budgets) == ["trend_rotation"]
+        assert strategy_file(workspace, "buy_and_hold").is_file()
+
+    def test_keeps_the_comments(self, workspace: Workspace) -> None:
+        before = [
+            line for line in workspace.tyche_config.read_text().splitlines() if line.startswith("#")
+        ]
+
+        save_budgets(workspace, {"buy_and_hold": Decimal("0.8")}, clock=NOW)
+
+        after = workspace.tyche_config.read_text().splitlines()
+        assert [line for line in after if line.startswith("#")] == before
+
+    @pytest.mark.parametrize(
+        ("budgets", "why"),
+        [
+            pytest.param(
+                {"buy_and_hold": "0.7", "trend_rotation": "0.5"}, "more than 1", id="over 1"
+            ),
+            pytest.param({"buy_and_hold": "0"}, "above 0", id="zero"),
+            pytest.param({}, "at least one", id="none"),
+            pytest.param({"momentum": "0.5"}, "does not exist", id="no file"),
+        ],
+    )
+    def test_refused_budgets_change_nothing(
+        self, workspace: Workspace, budgets: dict[str, str], why: str
+    ) -> None:
+        before = workspace.tyche_config.read_text()
+
+        with pytest.raises(ConfigEditError, match=why):
+            save_budgets(workspace, {k: Decimal(v) for k, v in budgets.items()}, clock=NOW)
+
+        assert workspace.tyche_config.read_text() == before
+
+
+class TestStartingCash:
+    def test_sets_it_and_never_the_holdout(self, workspace: Workspace) -> None:
+        holdout = load_config(workspace).backtest.holdout_starts
+
+        save_starting_cash(workspace, Decimal("1000"), clock=NOW)
+
+        settings = load_config(workspace).backtest
+        assert settings.starting_cash.amount == Decimal("1000")
+        assert settings.holdout_starts == holdout
+
+    def test_refuses_nothing_at_all(self, workspace: Workspace) -> None:
+        with pytest.raises(ConfigEditError, match="positive"):
+            save_starting_cash(workspace, Decimal("0"), clock=NOW)

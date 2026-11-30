@@ -65,6 +65,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/config/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Strategy Budgets
+         * @description Set which strategies run and each one's budget (ADR-0047).
+         */
+        put: operations["saveBudgets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/config/risk": {
         parameters: {
             query?: never;
@@ -98,6 +118,26 @@ export interface paths {
          * @description Change a risk profile's limits: checked first, the old file kept (ADR-0047).
          */
         put: operations["saveRiskProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/config/starting-cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Backtest Cash
+         * @description Set the backtests' starting cash; never the holdout (ADR-0047).
+         */
+        put: operations["saveStartingCash"];
         post?: never;
         delete?: never;
         options?: never;
@@ -446,6 +486,22 @@ export interface components {
             total_return?: string | null;
         };
         /**
+         * BudgetsForm
+         * @description Every strategy that runs, with its budget: ``[strategies]`` becomes exactly this.
+         *     A strategy left out stops running; its file stays.
+         */
+        BudgetsForm: {
+            /** Budgets */
+            budgets: {
+                [key: string]: string;
+            };
+            /**
+             * Paper Confirmed
+             * @default false
+             */
+            paper_confirmed: boolean;
+        };
+        /**
          * CandidateView
          * @description An instrument the market profile offers, for a strategy to name.
          */
@@ -783,6 +839,8 @@ export interface components {
              * Format: date
              */
             costs_checked_on: string;
+            /** Currency */
+            currency: string;
             /**
              * Holdout Starts
              * Format: date
@@ -796,6 +854,8 @@ export interface components {
             rebalance_band: string;
             /** Starting Cash */
             starting_cash: string;
+            /** Starting Cash Amount */
+            starting_cash_amount: string;
         };
         /**
          * MoneyCapView
@@ -1175,6 +1235,15 @@ export interface components {
             ib_gateway: boolean;
         };
         /**
+         * StartingCashForm
+         * @description The backtests' starting cash, in the market profile's currency. It does not touch
+         *     the paper or live account, so it needs no paper confirmation.
+         */
+        StartingCashForm: {
+            /** Amount */
+            amount: string;
+        };
+        /**
          * StatusView
          * @description Everything the Status page shows.
          */
@@ -1543,6 +1612,41 @@ export interface operations {
             };
         };
     };
+    saveBudgets: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Tyche-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetsForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     createRiskProfile: {
         parameters: {
             query?: never;
@@ -1592,6 +1696,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RiskProfileForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveStartingCash: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Tyche-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartingCashForm"];
             };
         };
         responses: {
