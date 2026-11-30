@@ -114,9 +114,9 @@ class TestRunning:
         assert started.status_code == 201
         assert started.json()["command"] == "paper_run"
         run = finished(test_client)
-        assert run["lines"][0]["text"] == (
-            f"args: paper run --risk-profile stage-1 --home {workspace.root}"
-        )
+        # The two streams are read on two threads, so only each stream's order is fixed.
+        out = [line["text"] for line in run["lines"] if line["stream"] == "out"]
+        assert out[0] == f"args: paper run --risk-profile stage-1 --home {workspace.root}"
 
     def test_kill_then_resume_for_real(self, workspace: Workspace) -> None:
         test_client = client(create_app(workspace, TOKEN, environ={}))

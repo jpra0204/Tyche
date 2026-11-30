@@ -12,8 +12,8 @@ Every save follows the same three steps:
 3. **Write it, with a backup.** The file as it was goes to ``config/.history/``; the new
    one is written atomically. The save is logged.
 
-E1 saves risk profiles (edit, and create from a copy). E2 and E3 add strategies,
-budgets and the starting cash through the same steps.
+E1 saves risk profiles (edit, and create from a copy); E2 strategies (edit parameters,
+and create from a plugin). E3 adds budgets and the starting cash through the same steps.
 """
 
 import logging
@@ -26,10 +26,12 @@ from decimal import Decimal
 from pathlib import Path
 
 from tyche.adapters.config_files import TomlEditError, replace_with_backup, set_values
-from tyche.config import ConfigError, Workspace, load_config
+from tyche.config import ConfigError, Workspace, load_config, read_strategy
 from tyche.core.ports import Clock
+from tyche.core.risk import DEFAULT_RISK_PROFILE
 from tyche.runtime.kill_switch import status
-from tyche.runtime.strategies import build_strategies
+from tyche.runtime.strategies import build_strategies, build_strategy
+from tyche.strategies import PLUGINS
 
 _log = logging.getLogger(__name__)
 
@@ -127,7 +129,75 @@ def save_risk_profile(
     return _save(workspace, path, text, profile=name, keys=values.as_toml(), clock=clock)
 
 
-def _set(source: Path, values: Mapping[str, str | int], table: str | None = None) -> str:
+ParameterValue = str | int | bool | list[Mapping[str, str]]
+"""A strategy parameter as the form gives it: decimals as strings, instruments as a list
+of ``{symbol, exchange, asset_class}``."""
+
+
+def save_strategy(
+    workspace: Workspace,
+    name: str,
+    parameters: Mapping[str, ParameterValue],
+    *,
+    clock: Clock,
+    plugin: str | None = None,
+) -> SaveOutcome:
+    """Change the strategy ``name``'s parameters, or with ``plugin`` create it.
+
+    Only ``[parameters]`` changes; the plugin, the budget and any ``[risk]`` table stay.
+    A new strategy does not run until it has a budget under ``[strategies]`` in
+    ``config/tyche.toml``; it is checked all the same: its parameters must build.
+
+    Raises:
+        ConfigEditError: The strategy is missing (or, to create, already exists), the
+            plugin is unknown, or the configuration with the change does not pass.
+    """
+    path = workspace.strategies_dir / f"{name}.toml"
+    if plugin is None:
+        if not path.is_file():
+            raise ConfigEditError(f"no strategy named {name!r} in config/strategies/")
+        text = _set(path, parameters, table="parameters")
+    else:
+        if not NAME.match(name):
+            raise ConfigEditError(
+                f"{name!r} cannot name a strategy: use lower-case letters, digits, - and _, "
+                "starting with a letter, at most 40 characters"
+            )
+        if path.exists():
+            raise ConfigEditError(f"a strategy named {name!r} already exists")
+        if plugin not in PLUGINS:
+            known = ", ".join(sorted(PLUGINS))
+            raise ConfigEditError(f"no plugin named {plugin!r}; known: {known}")
+        text = _seed(name, plugin, clock)
+        try:
+            text = set_values(text, parameters, table="parameters")
+        except TomlEditError as error:
+            raise ConfigEditError(str(error)) from None
+    return _save(
+        workspace,
+        path,
+        text,
+        profile=DEFAULT_RISK_PROFILE,
+        keys={f"parameters.{key}": value for key, value in parameters.items()},
+        clock=clock,
+        strategy=name,
+    )
+
+
+def _seed(name: str, plugin: str, clock: Clock) -> str:
+    """A new strategy file's first lines: what it is, and how it comes to run."""
+    return (
+        f"# Strategy {name}: the {plugin} plugin, created from the console on "
+        f"{clock.now():%Y-%m-%d}.\n"
+        "#\n"
+        "# The file name, without .toml, is the strategy's id. It runs only with a budget\n"
+        "# under [strategies] in config/tyche.toml.\n"
+        "\n"
+        f'plugin = "{plugin}"\n'
+    )
+
+
+def _set(source: Path, values: Mapping[str, ParameterValue], table: str | None = None) -> str:
     try:
         return set_values(source.read_text(encoding="utf-8"), values, table=table)
     except TomlEditError as error:
@@ -142,9 +212,10 @@ def _save(
     profile: str,
     keys: Mapping[str, object],
     clock: Clock,
+    strategy: str | None = None,
 ) -> SaveOutcome:
     relative = path.relative_to(workspace.root)
-    config_hash = _checked(workspace, relative, text, profile)
+    config_hash = _checked(workspace, relative, text, profile, strategy)
     backup = replace_with_backup(path, text, history_dir(workspace), clock.now())
     outcome = SaveOutcome(
         path=str(relative),
@@ -165,8 +236,14 @@ def _save(
     return outcome
 
 
-def _checked(workspace: Workspace, relative: Path, text: str, profile: str) -> str:
-    """The configuration's hash with ``text`` at ``relative``, if it passes its check."""
+def _checked(
+    workspace: Workspace, relative: Path, text: str, profile: str, strategy: str | None = None
+) -> str:
+    """The configuration's hash with ``text`` at ``relative``, if it passes its check.
+
+    With ``strategy``, that strategy is also built on its own, so one without a budget,
+    which the configuration does not load, is checked too.
+    """
     with tempfile.TemporaryDirectory(prefix="tyche-config-check-") as folder:
         root = Path(folder)
         shutil.copytree(
@@ -176,8 +253,11 @@ def _checked(workspace: Workspace, relative: Path, text: str, profile: str) -> s
         )
         (root / relative).write_text(text, encoding="utf-8")
         try:
-            config = load_config(Workspace(root), profile)
+            copy = Workspace(root)
+            config = load_config(copy, profile)
             build_strategies(config)
+            if strategy is not None:
+                build_strategy(config, read_strategy(copy, strategy))
         except ConfigError as error:
             message = str(error).replace(str(root), str(workspace.root))
             raise ConfigEditError(f"not saved: the check refuses it.\n{message}") from None

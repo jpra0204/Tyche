@@ -53,6 +53,7 @@ from tyche.config.loader import (
     config_hash,
     load_config,
     load_sweep,
+    read_strategy,
 )
 from tyche.config.workspace import (
     DEFAULT_HOME,
@@ -96,6 +97,7 @@ __all__ = [
     "load_secrets",
     "load_sweep",
     "parse_env",
+    "read_strategy",
     "readable_by_others",
     "resolve_home",
 ]

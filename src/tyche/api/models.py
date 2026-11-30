@@ -9,7 +9,7 @@ Secrets never appear: only whether each one is set.
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints
 
 
 class _Model(BaseModel):
@@ -510,11 +510,12 @@ class GuardrailsView(_Model):
 
 
 class StrategyDetailView(_Model):
-    """One configured strategy: its file, budget, parameters and own risk limits."""
+    """One strategy file: its plugin, budget, parameters and own risk limits. ``budget``
+    is ``None`` for a file with no budget in ``config/tyche.toml``: it does not run."""
 
     strategy_id: str
     plugin: str
-    budget: str
+    budget: str | None
     source: str
     parameters: dict[str, Any]
     risk_per_trade: str | None = None
@@ -616,3 +617,82 @@ class SaveView(_Model):
     path: str
     backup: str | None
     config_hash: str
+
+
+# --- Editing strategies (E2) ------------------------------------------------------------
+
+ParameterKey = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
+
+ParameterText = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._-]{1,40}$")]
+"""A text parameter: a symbol, an exchange, an asset class, or a decimal such as
+``"2.5"`` (decimals are written as strings, so they stay exact)."""
+
+
+class InstrumentRef(_Request):
+    """One instrument in a strategy's parameters."""
+
+    symbol: Symbol
+    exchange: Exchange
+    asset_class: Literal["etf", "stock"]
+
+
+ParameterValue = StrictInt | ParameterText | list[InstrumentRef]
+"""What a parameter may be. No float: TOML would read it as binary, not exact."""
+
+
+class StrategyForm(_Request):
+    """A strategy's parameters, as the page's form sends them; only ``[parameters]``
+    changes. ``paper_confirmed`` as for a risk profile."""
+
+    parameters: dict[ParameterKey, ParameterValue]
+    paper_confirmed: bool = False
+
+
+class NewStrategyForm(StrategyForm):
+    """A new strategy: a plugin, a name, and its parameters."""
+
+    name: NewName
+    plugin: ProfileName
+
+
+class ParameterFieldView(_Model):
+    """One parameter a plugin takes, for the form to draw.
+
+    ``kind`` is ``int``, ``decimal`` (written as a string), ``text``, ``choice`` (one
+    of ``choices``) or ``instruments`` (a list of candidates). ``default`` is ``None``
+    when the parameter is required. Bounds are as the plugin's model states them.
+    """
+
+    name: str
+    kind: Literal["int", "decimal", "text", "choice", "instruments"]
+    default: Any = None
+    required: bool
+    choices: list[str] = []
+    ge: str | None = None
+    gt: str | None = None
+    lt: str | None = None
+    min_items: int | None = None
+
+
+class PluginView(_Model):
+    """A built-in strategy plugin and the parameters it takes."""
+
+    name: str
+    fields: list[ParameterFieldView]
+
+
+class CandidateView(_Model):
+    """An instrument the market profile offers, for a strategy to name."""
+
+    symbol: str
+    exchange: str
+    asset_class: str
+    label: str
+
+
+class PluginsView(_Model):
+    """What the strategy forms offer: every plugin, and the market profile's candidates."""
+
+    plugins: list[PluginView]
+    candidates: list[CandidateView]
+    error: str | None = None

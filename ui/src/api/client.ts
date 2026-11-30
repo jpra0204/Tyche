@@ -8,6 +8,9 @@ import type {
   NewRiskProfileForm,
   RiskProfileForm,
   SaveView,
+  PluginsView,
+  StrategyForm,
+  NewStrategyForm,
   StudyKind,
   StudySummary,
   RunRequest,
@@ -35,6 +38,9 @@ export interface Api {
   getConfig(): Promise<WorkspaceConfigView>;
   saveRiskProfile(name: string, form: RiskProfileForm): Promise<SaveView>;
   createRiskProfile(form: NewRiskProfileForm): Promise<SaveView>;
+  getPlugins(): Promise<PluginsView>;
+  saveStrategy(name: string, form: StrategyForm): Promise<SaveView>;
+  createStrategy(form: NewStrategyForm): Promise<SaveView>;
   listStudies(kind: StudyKind): Promise<StudySummary[]>;
   getStudyReport(kind: StudyKind, studyId: string): Promise<string>;
   listBacktests(): Promise<BacktestSummary[]>;
@@ -99,6 +105,10 @@ export function createApi(token: string): Api {
     saveRiskProfile: (name, form) =>
       send<SaveView>("PUT", `/config/risk/${encodeURIComponent(name)}`, form),
     createRiskProfile: (form) => send<SaveView>("POST", "/config/risk", form),
+    getPlugins: () => get<PluginsView>("/plugins"),
+    saveStrategy: (name, form) =>
+      send<SaveView>("PUT", `/config/strategies/${encodeURIComponent(name)}`, form),
+    createStrategy: (form) => send<SaveView>("POST", "/config/strategies", form),
     listStudies: (kind) => get<StudySummary[]>(`/studies/${kind}`),
     getStudyReport: async (kind, studyId) => {
       const path = `/studies/${kind}/${encodeURIComponent(studyId)}/report`;

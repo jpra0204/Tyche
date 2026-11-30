@@ -7,9 +7,14 @@ from pathlib import Path
 import pytest
 
 from tests.config.test_risk_config import add_risk_table
-from tyche.config import Workspace, init_workspace, load_config
+from tyche.config import Workspace, init_workspace, load_config, read_strategy
 from tyche.core.sim import SimClock
-from tyche.runtime.config_edit import ConfigEditError, RiskProfileValues, save_risk_profile
+from tyche.runtime.config_edit import (
+    ConfigEditError,
+    RiskProfileValues,
+    save_risk_profile,
+    save_strategy,
+)
 
 NOW = SimClock(datetime(2026, 11, 29, 15, 0, tzinfo=UTC))
 
@@ -129,3 +134,108 @@ class TestCreating:
             save_risk_profile(workspace, "wide", loose, copy_from="default", clock=NOW)
 
         assert not (workspace.risk_dir / "wide.toml").exists()
+
+
+SPY = {"symbol": "SPY", "exchange": "ARCX", "asset_class": "etf"}
+QQQ = {"symbol": "QQQ", "exchange": "XNAS", "asset_class": "etf"}
+
+
+def strategy_file(workspace: Workspace, name: str) -> Path:
+    return workspace.strategies_dir / f"{name}.toml"
+
+
+class TestEditingAStrategy:
+    def test_changes_its_parameters_and_keeps_the_comments(self, workspace: Workspace) -> None:
+        before = strategy_file(workspace, "buy_and_hold").read_text()
+
+        outcome = save_strategy(workspace, "buy_and_hold", QQQ, clock=NOW)
+
+        (spec,) = load_config(workspace).strategies
+        assert spec.parameters == QQQ
+        after = strategy_file(workspace, "buy_and_hold").read_text()
+        assert [line for line in after.splitlines() if line.startswith("#")] == [
+            line for line in before.splitlines() if line.startswith("#")
+        ]
+        assert outcome.backup == (
+            "config/.history/20261129T150000000000Z-strategies-buy_and_hold.toml"
+        )
+
+    def test_one_without_a_budget_is_checked_too(self, workspace: Workspace) -> None:
+        # trend_rotation ships with a file but no budget, so the config does not load it.
+        before = strategy_file(workspace, "trend_rotation").read_text()
+
+        with pytest.raises(ConfigEditError, match="holdings"):
+            save_strategy(
+                workspace, "trend_rotation", {"holdings": 2, "instruments": [SPY]}, clock=NOW
+            )
+
+        assert strategy_file(workspace, "trend_rotation").read_text() == before
+
+    def test_an_instrument_list_is_written_one_per_line(self, workspace: Workspace) -> None:
+        save_strategy(
+            workspace, "trend_rotation", {"holdings": 2, "instruments": [SPY, QQQ]}, clock=NOW
+        )
+
+        spec = read_strategy(workspace, "trend_rotation")
+        assert spec.parameters["instruments"] == [SPY, QQQ]
+        assert spec.parameters["momentum_sessions"] == 126  # untouched
+        assert '    {symbol = "QQQ", exchange = "XNAS", asset_class = "etf"},' in (
+            strategy_file(workspace, "trend_rotation").read_text()
+        )
+
+    def test_an_unknown_parameter_is_refused(self, workspace: Workspace) -> None:
+        with pytest.raises(ConfigEditError, match="speed"):
+            save_strategy(workspace, "buy_and_hold", {"speed": 3}, clock=NOW)
+
+    def test_an_exchange_tyche_does_not_know_is_refused(self, workspace: Workspace) -> None:
+        with pytest.raises(ConfigEditError, match="the check refuses it"):
+            save_strategy(
+                workspace,
+                "buy_and_hold",
+                {"symbol": "SPY", "exchange": "XXXX", "asset_class": "etf"},
+                clock=NOW,
+            )
+
+    def test_a_strategy_that_does_not_exist(self, workspace: Workspace) -> None:
+        with pytest.raises(ConfigEditError, match="no strategy named"):
+            save_strategy(workspace, "momentum", QQQ, clock=NOW)
+
+
+class TestCreatingAStrategy:
+    def test_from_a_plugin(self, workspace: Workspace) -> None:
+        outcome = save_strategy(
+            workspace,
+            "rotation_two",
+            {"holdings": 1, "instruments": [SPY, QQQ]},
+            plugin="trend_rotation",
+            clock=NOW,
+        )
+
+        assert outcome.path == "config/strategies/rotation_two.toml"
+        assert outcome.backup is None
+        spec = read_strategy(workspace, "rotation_two")
+        assert spec.plugin == "trend_rotation"
+        assert spec.parameters == {"holdings": 1, "instruments": [SPY, QQQ]}
+        text = strategy_file(workspace, "rotation_two").read_text()
+        assert text.startswith("# Strategy rotation_two: the trend_rotation plugin")
+        # It does not run until it has a budget, so the configuration is unchanged.
+        assert [s.strategy_id for s in load_config(workspace).strategies] == ["buy_and_hold"]
+
+    def test_a_new_strategy_s_parameters_must_build(self, workspace: Workspace) -> None:
+        with pytest.raises(ConfigEditError, match="instruments"):
+            save_strategy(workspace, "empty", {}, plugin="trend_rotation", clock=NOW)
+
+        assert not strategy_file(workspace, "empty").exists()
+
+    def test_refuses_an_unknown_plugin(self, workspace: Workspace) -> None:
+        with pytest.raises(ConfigEditError, match="no plugin named 'momentum'"):
+            save_strategy(workspace, "fast", QQQ, plugin="momentum", clock=NOW)
+
+    def test_refuses_a_name_already_taken(self, workspace: Workspace) -> None:
+        with pytest.raises(ConfigEditError, match="already exists"):
+            save_strategy(workspace, "buy_and_hold", QQQ, plugin="buy_and_hold", clock=NOW)
+
+    @pytest.mark.parametrize("name", ["Fast", "1x", "../x", "a b"])
+    def test_refuses_a_name_that_cannot_be_a_file(self, workspace: Workspace, name: str) -> None:
+        with pytest.raises(ConfigEditError, match="cannot name a strategy"):
+            save_strategy(workspace, name, QQQ, plugin="buy_and_hold", clock=NOW)

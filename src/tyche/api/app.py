@@ -23,7 +23,9 @@ from tyche.api.models import (
     BacktestSummary,
     DataView,
     NewRiskProfileForm,
+    NewStrategyForm,
     PaperView,
+    PluginsView,
     ProfileName,
     ResearchView,
     RiskProfileForm,
@@ -32,11 +34,13 @@ from tyche.api.models import (
     RunView,
     SaveView,
     StatusView,
+    StrategyForm,
     StudyKind,
     StudySummary,
     WorkspaceConfigView,
 )
 from tyche.api.paper import read_paper
+from tyche.api.plugins import read_plugins
 from tyche.api.runs import TYCHE, RunBusyError, Runner, RunStartError
 from tyche.api.security import LOCAL_HOSTS, TOKEN_HEADER, same_token
 from tyche.api.status import read_status
@@ -47,10 +51,12 @@ from tyche.core.ports import Clock
 from tyche.core.risk import DEFAULT_RISK_PROFILE
 from tyche.runtime.config_edit import (
     ConfigEditError,
+    ParameterValue,
     RiskProfileValues,
     SaveOutcome,
     paper_started,
     save_risk_profile,
+    save_strategy,
 )
 
 HOST = "127.0.0.1"
@@ -189,6 +195,27 @@ def create_app(
             )
         )
 
+    @api.get("/plugins", operation_id="getPlugins")
+    def get_plugins() -> PluginsView:
+        """Each strategy plugin's parameters, and the market profile's candidates."""
+        return read_plugins(workspace)
+
+    @api.put("/config/strategies/{name}", operation_id="saveStrategy")
+    def save_strategy_parameters(name: ProfileName, form: StrategyForm) -> SaveView:
+        """Change a strategy's parameters: checked first, the old file kept (ADR-0047)."""
+        may_save(form.paper_confirmed)
+        return saved(lambda: save_strategy(workspace, name, _parameters(form), clock=clock))
+
+    @api.post("/config/strategies", operation_id="createStrategy", status_code=201)
+    def create_strategy(form: NewStrategyForm) -> SaveView:
+        """Create a strategy from a plugin, with these parameters (ADR-0047)."""
+        may_save(form.paper_confirmed)
+        return saved(
+            lambda: save_strategy(
+                workspace, form.name, _parameters(form), plugin=form.plugin, clock=clock
+            )
+        )
+
     @api.get("/research", operation_id="getResearch")
     def get_research() -> ResearchView:
         """What the Research page's forms offer: the sweeps, and the capital defaults."""
@@ -254,6 +281,14 @@ def _profile_values(form: RiskProfileForm) -> RiskProfileValues:
         daily_loss_limit=Decimal(form.daily_loss_limit),
         drawdown_kill=Decimal(form.drawdown_kill),
     )
+
+
+def _parameters(form: StrategyForm) -> dict[str, ParameterValue]:
+    """The form's parameters as the file writes them: instruments as plain tables."""
+    return {
+        key: [item.model_dump() for item in value] if isinstance(value, list) else value
+        for key, value in form.parameters.items()
+    }
 
 
 def serve(app: FastAPI, port: int = DEFAULT_PORT) -> None:

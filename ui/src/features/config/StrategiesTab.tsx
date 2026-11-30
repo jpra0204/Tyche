@@ -1,12 +1,22 @@
 // The configured strategies with their parameters and own limits, and the sweeps.
-import { Alert, Badge, Group, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Alert, Badge, Button, Group, SimpleGrid, Stack, Text } from "@mantine/core";
+import { IconPencil, IconPlus } from "@tabler/icons-react";
+import { useState } from "react";
 
 import type { StrategyDetailView, SweepView } from "../../api/types";
 import { Field, Section } from "../../components/Section";
 import { percent } from "../../lib/format";
 import { Settings } from "./Settings";
+import { StrategyModal, type StrategyTarget } from "./StrategyModal";
+import { usePlugins } from "./useConfig";
 
-function Strategy({ strategy }: { strategy: StrategyDetailView }) {
+function Strategy({
+  strategy,
+  onEdit,
+}: {
+  strategy: StrategyDetailView;
+  onEdit: (() => void) | null;
+}) {
   const limits = [
     strategy.risk_per_trade ? `risk per trade ${percent(strategy.risk_per_trade)}` : null,
     strategy.max_open_positions ? `${strategy.max_open_positions} positions` : null,
@@ -15,7 +25,22 @@ function Strategy({ strategy }: { strategy: StrategyDetailView }) {
   return (
     <Section
       title={strategy.strategy_id}
-      aside={<Badge variant="light">budget {percent(strategy.budget)}</Badge>}
+      aside={
+        <Group gap="xs">
+          {strategy.budget ? (
+            <Badge variant="light">budget {percent(strategy.budget)}</Badge>
+          ) : (
+            <Badge variant="outline" color="gray">
+              no budget: does not run
+            </Badge>
+          )}
+          {onEdit && (
+            <Button size="compact-xs" variant="subtle" leftSection={<IconPencil size={12} />} onClick={onEdit}>
+              Edit
+            </Button>
+          )}
+        </Group>
+      }
     >
       <Stack gap="xs">
         <Field label="Plugin">{strategy.plugin}</Field>
@@ -60,22 +85,51 @@ export function StrategiesTab({
   strategies,
   cash,
   sweeps,
+  paperStarted,
 }: {
   strategies: StrategyDetailView[];
   cash: string | null | undefined;
   sweeps: SweepView[];
+  paperStarted: boolean;
 }) {
+  const plugins = usePlugins();
+  const [editing, setEditing] = useState<StrategyTarget | null>(null);
+  const known = new Set(plugins.data?.plugins.map((p) => p.name) ?? []);
+
   return (
     <Stack gap="lg">
-      <Group gap="xs">
+      <Group justify="space-between">
+        <Group gap="xs">
         <Text size="sm" c="dimmed">
           Budgets are fractions of equity, from <code>config/tyche.toml</code>.
         </Text>
-        {cash && <Badge variant="outline">cash {percent(cash)}</Badge>}
+          {cash && <Badge variant="outline">cash {percent(cash)}</Badge>}
+        </Group>
+        {plugins.data && plugins.data.plugins.length > 0 && (
+          <Button
+            size="xs"
+            variant="light"
+            leftSection={<IconPlus size={14} />}
+            onClick={() =>
+              setEditing({ name: null, plugin: plugins.data.plugins[0]?.name ?? "", parameters: {} })
+            }
+          >
+            New strategy
+          </Button>
+        )}
       </Group>
       <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
         {strategies.map((s) => (
-          <Strategy key={s.strategy_id} strategy={s} />
+          <Strategy
+            key={s.strategy_id}
+            strategy={s}
+            onEdit={
+              plugins.data && known.has(s.plugin)
+                ? () =>
+                    setEditing({ name: s.strategy_id, plugin: s.plugin, parameters: s.parameters })
+                : null
+            }
+          />
         ))}
       </SimpleGrid>
       <Text fw={600}>Sweeps in config/sweeps/</Text>
@@ -89,6 +143,15 @@ export function StrategiesTab({
             <Sweep key={s.name} sweep={s} />
           ))}
         </SimpleGrid>
+      )}
+      {editing && plugins.data && (
+        <StrategyModal
+          key={editing.name ?? "new"}
+          target={editing}
+          onClose={() => setEditing(null)}
+          plugins={plugins.data}
+          paperStarted={paperStarted}
+        />
       )}
     </Stack>
   );

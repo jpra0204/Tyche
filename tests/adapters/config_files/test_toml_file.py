@@ -37,6 +37,26 @@ class TestSetValues:
         assert tomllib.loads(text)["daily_loss_limit"] == "0.03"
         assert text.startswith(PROFILE.rstrip("\n"))
 
+    def test_a_value_already_equal_is_left_as_written(self) -> None:
+        text = (
+            "[parameters]\n"
+            "instruments = [\n"
+            '    { symbol = "SPY", exchange = "ARCX", asset_class = "etf" },\n'
+            "]\n"
+            "holdings = 3\n"
+        )
+
+        changed = set_values(
+            text,
+            {
+                "instruments": [{"symbol": "SPY", "exchange": "ARCX", "asset_class": "etf"}],
+                "holdings": 2,
+            },
+            table="parameters",
+        )
+
+        assert changed == text.replace("holdings = 3", "holdings = 2")
+
     def test_in_a_table(self) -> None:
         text = set_values(
             '[strategies]\n# one line each\nbuy_and_hold = "1.0"\n\n[backtest]\nx = 1\n',

@@ -48,13 +48,23 @@ class TestANewWorkspace:
         assert guardrails["money_caps"] == [{"currency": "USD", "capital": "700", "order": "350"}]
 
     def test_the_strategy_and_its_parameters(self, workspace: Workspace) -> None:
-        [strategy] = config_page(workspace)["strategies"]
+        strategies = {s["strategy_id"]: s for s in config_page(workspace)["strategies"]}
+        strategy = strategies["buy_and_hold"]
 
         assert strategy["strategy_id"] == "buy_and_hold"
         assert strategy["budget"] == "1.0"
         assert strategy["source"] == "config/strategies/buy_and_hold.toml"
         assert strategy["parameters"]["symbol"] == "SPY"
         assert strategy["risk_per_trade"] is None
+
+    def test_strategy_files_without_a_budget_are_listed_too(self, workspace: Workspace) -> None:
+        strategies = config_page(workspace)["strategies"]
+
+        assert [(s["strategy_id"], s["budget"]) for s in strategies] == [
+            ("buy_and_hold", "1.0"),
+            ("mean_reversion", None),
+            ("trend_rotation", None),
+        ]
 
     def test_the_market_profile(self, workspace: Workspace) -> None:
         market = config_page(workspace)["market"]
