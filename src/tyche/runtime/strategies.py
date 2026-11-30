@@ -69,6 +69,12 @@ def build_strategies(
     return ConfiguredStrategies(strategies, config.budgets, parameters)
 
 
+def build_strategy(config: TycheConfig, spec: StrategySpec) -> Strategy:
+    """Build one strategy from its spec, budgeted or not, or raise ``ConfigError``: how
+    the console checks a strategy that does not run (ADR-0047)."""
+    return _build(spec, config, spec.parameters, spec.source)
+
+
 def _build(
     spec: StrategySpec, config: TycheConfig, parameters: Mapping[str, Any], source: str
 ) -> Strategy:

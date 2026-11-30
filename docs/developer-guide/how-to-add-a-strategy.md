@@ -98,6 +98,8 @@ For a list of instruments, use `InstrumentParameters` (one `{ symbol, exchange, 
 
 ## 5. Configure it
 
+The console's strategy form is drawn from the parameters model ([ADR-0047](../adr/0047-editing-the-config-from-the-console.md), `tyche.api.plugins.describe`): `StrictInt`, `ExactDecimal`, `StrictStr`, an enum, and a tuple of `InstrumentParameters` each have a field; bounds from `Field(ge=, gt=, lt=, min_length=)` are shown. A parameter of another type fails `tests/api/test_strategy_edit.py` until the form learns it.
+
 In the workspace, give it a budget and a file of the same name:
 
 ```toml

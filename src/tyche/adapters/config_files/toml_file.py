@@ -14,8 +14,9 @@ import tomlkit
 from tomlkit.exceptions import TOMLKitError
 from tomlkit.items import Table
 
-Value = str | int | bool
-"""A value the console writes: decimals as strings, as the loader requires."""
+Value = str | int | bool | list[Mapping[str, str]]
+"""A value the console writes: decimals as strings, as the loader requires; a list of
+tables, such as a strategy's instruments, is written one inline table per line."""
 
 
 class TomlEditError(Exception):
@@ -25,8 +26,9 @@ class TomlEditError(Exception):
 def set_values(text: str, values: Mapping[str, Value], *, table: str | None = None) -> str:
     """``text`` with each key in ``values`` set, at the top or in ``[table]``.
 
-    A key already there keeps its place and its comments; a new key is added at the
-    end of its table. A table that does not exist is added at the end of the file.
+    A key already there keeps its place and its comments, and one whose value is already
+    equal is left exactly as written; a new key is added at the end of its table. A
+    table that does not exist is added at the end of the file.
 
     Raises:
         TomlEditError: ``text`` is not valid TOML, or ``table`` is a value, not a table.
@@ -44,8 +46,31 @@ def set_values(text: str, values: Mapping[str, Value], *, table: str | None = No
             raise TomlEditError(f"{table} is not a table")
         target = found
     for key, value in values.items():
-        target[key] = value
+        current = target.get(key)
+        if current is not None and _plain(current) == _plain(value):
+            continue
+        target[key] = _item(value)
     return tomlkit.dumps(document)
+
+
+def _plain(value: object) -> object:
+    """``value`` as plain Python, to compare a file's value with a new one."""
+    unwrap = getattr(value, "unwrap", None)
+    plain = unwrap() if callable(unwrap) else value
+    if isinstance(plain, list):
+        return [dict(entry) if isinstance(entry, Mapping) else entry for entry in plain]
+    return plain
+
+
+def _item(value: Value) -> object:
+    if not isinstance(value, list):
+        return value
+    array = tomlkit.array()
+    for entry in value:
+        table = tomlkit.inline_table()
+        table.update(entry)
+        array.append(table)
+    return array.multiline(True)
 
 
 def replace_with_backup(path: Path, text: str, history: Path, at: datetime) -> Path | None:

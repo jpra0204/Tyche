@@ -28,6 +28,7 @@ from tyche.config import (
     Workspace,
     load_config,
     load_sweep,
+    read_strategy,
     readable_by_others,
 )
 from tyche.core.risk import DEFAULT_RISK_PROFILE
@@ -98,19 +99,33 @@ def _guardrails(config: TycheConfig) -> GuardrailsView:
 
 
 def _strategies(config: TycheConfig) -> list[StrategyDetailView]:
-    return [
-        StrategyDetailView(
-            strategy_id=spec.strategy_id,
-            plugin=spec.plugin,
-            budget=str(spec.budget),
-            source=spec.source,
-            parameters=_plain(dict(spec.parameters)),
-            risk_per_trade=_text(spec.risk.risk_per_trade),
-            max_open_positions=spec.risk.max_open_positions,
-            max_position_size=_text(spec.risk.max_position_size),
+    """Every file in ``config/strategies/``: the budgeted ones as configured, the others
+    read on their own, with no budget. One that cannot be read is left out here; the
+    check names it if it has a budget."""
+    budgeted = {spec.strategy_id: spec for spec in config.strategies}
+    folder = config.workspace.strategies_dir
+    names = sorted(p.stem for p in folder.glob("*.toml")) if folder.is_dir() else []
+    found = []
+    for name in names:
+        spec = budgeted.get(name)
+        if spec is None:
+            try:
+                spec = read_strategy(config.workspace, name)
+            except ConfigError:
+                continue
+        found.append(
+            StrategyDetailView(
+                strategy_id=spec.strategy_id,
+                plugin=spec.plugin,
+                budget=str(spec.budget) if name in budgeted else None,
+                source=spec.source,
+                parameters=_plain(dict(spec.parameters)),
+                risk_per_trade=_text(spec.risk.risk_per_trade),
+                max_open_positions=spec.risk.max_open_positions,
+                max_position_size=_text(spec.risk.max_position_size),
+            )
         )
-        for spec in config.strategies
-    ]
+    return found
 
 
 def _cash(config: TycheConfig) -> str | None:

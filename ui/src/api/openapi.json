@@ -320,6 +320,35 @@
         "title": "BacktestSummary",
         "type": "object"
       },
+      "CandidateView": {
+        "description": "An instrument the market profile offers, for a strategy to name.",
+        "properties": {
+          "asset_class": {
+            "title": "Asset Class",
+            "type": "string"
+          },
+          "exchange": {
+            "title": "Exchange",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "exchange",
+          "asset_class",
+          "label"
+        ],
+        "title": "CandidateView",
+        "type": "object"
+      },
       "CapitalDefaults": {
         "description": "``tyche capital``'s defaults, for the form to show.",
         "properties": {
@@ -907,6 +936,37 @@
         "title": "HaltView",
         "type": "object"
       },
+      "InstrumentRef": {
+        "additionalProperties": false,
+        "description": "One instrument in a strategy's parameters.",
+        "properties": {
+          "asset_class": {
+            "enum": [
+              "etf",
+              "stock"
+            ],
+            "title": "Asset Class",
+            "type": "string"
+          },
+          "exchange": {
+            "pattern": "^[A-Z]{4}$",
+            "title": "Exchange",
+            "type": "string"
+          },
+          "symbol": {
+            "pattern": "^[A-Z0-9][A-Z0-9.\\-]{0,11}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "exchange",
+          "asset_class"
+        ],
+        "title": "InstrumentRef",
+        "type": "object"
+      },
       "KillRequest": {
         "additionalProperties": false,
         "description": "``tyche kill``: no new orders from the next decision on; with ``flatten``, sell\nevery holding there. Run with ``--yes``: the page asked first.",
@@ -1133,6 +1193,57 @@
         "title": "NewRiskProfileForm",
         "type": "object"
       },
+      "NewStrategyForm": {
+        "additionalProperties": false,
+        "description": "A new strategy: a plugin, a name, and its parameters.",
+        "properties": {
+          "name": {
+            "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "paper_confirmed": {
+            "default": false,
+            "title": "Paper Confirmed",
+            "type": "boolean"
+          },
+          "parameters": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{0,39}$": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "pattern": "^[A-Za-z0-9._-]{1,40}$",
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/components/schemas/InstrumentRef"
+                    },
+                    "type": "array"
+                  }
+                ]
+              }
+            },
+            "title": "Parameters",
+            "type": "object"
+          },
+          "plugin": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63}$",
+            "title": "Plugin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parameters",
+          "name",
+          "plugin"
+        ],
+        "title": "NewStrategyForm",
+        "type": "object"
+      },
       "OrderView": {
         "description": "One order the last run left working at the broker.",
         "properties": {
@@ -1253,6 +1364,150 @@
           "alerts"
         ],
         "title": "PaperView",
+        "type": "object"
+      },
+      "ParameterFieldView": {
+        "description": "One parameter a plugin takes, for the form to draw.\n\n``kind`` is ``int``, ``decimal`` (written as a string), ``text``, ``choice`` (one\nof ``choices``) or ``instruments`` (a list of candidates). ``default`` is ``None``\nwhen the parameter is required. Bounds are as the plugin's model states them.",
+        "properties": {
+          "choices": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "default": {
+            "title": "Default"
+          },
+          "ge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ge"
+          },
+          "gt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gt"
+          },
+          "kind": {
+            "enum": [
+              "int",
+              "decimal",
+              "text",
+              "choice",
+              "instruments"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lt"
+          },
+          "min_items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Items"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "required"
+        ],
+        "title": "ParameterFieldView",
+        "type": "object"
+      },
+      "PluginView": {
+        "description": "A built-in strategy plugin and the parameters it takes.",
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ParameterFieldView"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "fields"
+        ],
+        "title": "PluginView",
+        "type": "object"
+      },
+      "PluginsView": {
+        "description": "What the strategy forms offer: every plugin, and the market profile's candidates.",
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateView"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "plugins": {
+            "items": {
+              "$ref": "#/components/schemas/PluginView"
+            },
+            "title": "Plugins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plugins",
+          "candidates"
+        ],
+        "title": "PluginsView",
         "type": "object"
       },
       "PositionView": {
@@ -1758,11 +2013,18 @@
         "type": "object"
       },
       "StrategyDetailView": {
-        "description": "One configured strategy: its file, budget, parameters and own risk limits.",
+        "description": "One strategy file: its plugin, budget, parameters and own risk limits. ``budget``\nis ``None`` for a file with no budget in ``config/tyche.toml``: it does not run.",
         "properties": {
           "budget": {
-            "title": "Budget",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
           },
           "max_open_positions": {
             "anyOf": [
@@ -1823,6 +2085,45 @@
           "parameters"
         ],
         "title": "StrategyDetailView",
+        "type": "object"
+      },
+      "StrategyForm": {
+        "additionalProperties": false,
+        "description": "A strategy's parameters, as the page's form sends them; only ``[parameters]``\nchanges. ``paper_confirmed`` as for a risk profile.",
+        "properties": {
+          "paper_confirmed": {
+            "default": false,
+            "title": "Paper Confirmed",
+            "type": "boolean"
+          },
+          "parameters": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{0,39}$": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "pattern": "^[A-Za-z0-9._-]{1,40}$",
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/components/schemas/InstrumentRef"
+                    },
+                    "type": "array"
+                  }
+                ]
+              }
+            },
+            "title": "Parameters",
+            "type": "object"
+          }
+        },
+        "required": [
+          "parameters"
+        ],
+        "title": "StrategyForm",
         "type": "object"
       },
       "StrategyView": {
@@ -2617,6 +2918,130 @@
         "summary": "Save Profile"
       }
     },
+    "/api/config/strategies": {
+      "post": {
+        "description": "Create a strategy from a plugin, with these parameters (ADR-0047).",
+        "operationId": "createStrategy",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tyche-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tyche-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewStrategyForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Strategy"
+      }
+    },
+    "/api/config/strategies/{name}": {
+      "put": {
+        "description": "Change a strategy's parameters: checked first, the old file kept (ADR-0047).",
+        "operationId": "saveStrategy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63}$",
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tyche-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tyche-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StrategyForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Strategy Parameters"
+      }
+    },
     "/api/data": {
       "get": {
         "description": "What ``tyche data fetch`` can fetch: the exchanges, and what ``--all`` fetches.",
@@ -2709,6 +3134,53 @@
           }
         },
         "summary": "Get Paper"
+      }
+    },
+    "/api/plugins": {
+      "get": {
+        "description": "Each strategy plugin's parameters, and the market profile's candidates.",
+        "operationId": "getPlugins",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tyche-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tyche-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Plugins"
       }
     },
     "/api/research": {

@@ -105,6 +105,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/config/strategies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Strategy
+         * @description Create a strategy from a plugin, with these parameters (ADR-0047).
+         */
+        post: operations["createStrategy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/config/strategies/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Strategy Parameters
+         * @description Change a strategy's parameters: checked first, the old file kept (ADR-0047).
+         */
+        put: operations["saveStrategy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data": {
         parameters: {
             query?: never;
@@ -137,6 +177,26 @@ export interface paths {
          * @description The last paper cycle's reconciliations, and the latest alerts from the logs.
          */
         get: operations["getPaper"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plugins
+         * @description Each strategy plugin's parameters, and the market profile's candidates.
+         */
+        get: operations["getPlugins"];
         put?: never;
         post?: never;
         delete?: never;
@@ -384,6 +444,20 @@ export interface components {
             starting_cash?: string | null;
             /** Total Return */
             total_return?: string | null;
+        };
+        /**
+         * CandidateView
+         * @description An instrument the market profile offers, for a strategy to name.
+         */
+        CandidateView: {
+            /** Asset Class */
+            asset_class: string;
+            /** Exchange */
+            exchange: string;
+            /** Label */
+            label: string;
+            /** Symbol */
+            symbol: string;
         };
         /**
          * CapitalDefaults
@@ -641,6 +715,21 @@ export interface components {
             since: string;
         };
         /**
+         * InstrumentRef
+         * @description One instrument in a strategy's parameters.
+         */
+        InstrumentRef: {
+            /**
+             * Asset Class
+             * @enum {string}
+             */
+            asset_class: "etf" | "stock";
+            /** Exchange */
+            exchange: string;
+            /** Symbol */
+            symbol: string;
+        };
+        /**
          * KillRequest
          * @description ``tyche kill``: no new orders from the next decision on; with ``flatten``, sell
          *     every holding there. Run with ``--yes``: the page asked first.
@@ -746,6 +835,25 @@ export interface components {
             risk_per_trade: string;
         };
         /**
+         * NewStrategyForm
+         * @description A new strategy: a plugin, a name, and its parameters.
+         */
+        NewStrategyForm: {
+            /** Name */
+            name: string;
+            /**
+             * Paper Confirmed
+             * @default false
+             */
+            paper_confirmed: boolean;
+            /** Parameters */
+            parameters: {
+                [key: string]: number | string | components["schemas"]["InstrumentRef"][];
+            };
+            /** Plugin */
+            plugin: string;
+        };
+        /**
          * OrderView
          * @description One order the last run left working at the broker.
          */
@@ -800,6 +908,62 @@ export interface components {
             reconciliations: components["schemas"]["ReconciliationView"][];
             /** State Unreadable */
             state_unreadable?: string | null;
+        };
+        /**
+         * ParameterFieldView
+         * @description One parameter a plugin takes, for the form to draw.
+         *
+         *     ``kind`` is ``int``, ``decimal`` (written as a string), ``text``, ``choice`` (one
+         *     of ``choices``) or ``instruments`` (a list of candidates). ``default`` is ``None``
+         *     when the parameter is required. Bounds are as the plugin's model states them.
+         */
+        ParameterFieldView: {
+            /**
+             * Choices
+             * @default []
+             */
+            choices: string[];
+            /** Default */
+            default?: unknown;
+            /** Ge */
+            ge?: string | null;
+            /** Gt */
+            gt?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "int" | "decimal" | "text" | "choice" | "instruments";
+            /** Lt */
+            lt?: string | null;
+            /** Min Items */
+            min_items?: number | null;
+            /** Name */
+            name: string;
+            /** Required */
+            required: boolean;
+        };
+        /**
+         * PluginView
+         * @description A built-in strategy plugin and the parameters it takes.
+         */
+        PluginView: {
+            /** Fields */
+            fields: components["schemas"]["ParameterFieldView"][];
+            /** Name */
+            name: string;
+        };
+        /**
+         * PluginsView
+         * @description What the strategy forms offer: every plugin, and the market profile's candidates.
+         */
+        PluginsView: {
+            /** Candidates */
+            candidates: components["schemas"]["CandidateView"][];
+            /** Error */
+            error?: string | null;
+            /** Plugins */
+            plugins: components["schemas"]["PluginView"][];
         };
         /**
          * PositionView
@@ -1024,11 +1188,12 @@ export interface components {
         };
         /**
          * StrategyDetailView
-         * @description One configured strategy: its file, budget, parameters and own risk limits.
+         * @description One strategy file: its plugin, budget, parameters and own risk limits. ``budget``
+         *     is ``None`` for a file with no budget in ``config/tyche.toml``: it does not run.
          */
         StrategyDetailView: {
             /** Budget */
-            budget: string;
+            budget: string | null;
             /** Max Open Positions */
             max_open_positions?: number | null;
             /** Max Position Size */
@@ -1045,6 +1210,22 @@ export interface components {
             source: string;
             /** Strategy Id */
             strategy_id: string;
+        };
+        /**
+         * StrategyForm
+         * @description A strategy's parameters, as the page's form sends them; only ``[parameters]``
+         *     changes. ``paper_confirmed`` as for a risk profile.
+         */
+        StrategyForm: {
+            /**
+             * Paper Confirmed
+             * @default false
+             */
+            paper_confirmed: boolean;
+            /** Parameters */
+            parameters: {
+                [key: string]: number | string | components["schemas"]["InstrumentRef"][];
+            };
         };
         /**
          * StrategyView
@@ -1434,6 +1615,78 @@ export interface operations {
             };
         };
     };
+    createStrategy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Tyche-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewStrategyForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveStrategy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Tyche-Token"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StrategyForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getData: {
         parameters: {
             query?: never;
@@ -1483,6 +1736,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaperView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPlugins: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Tyche-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginsView"];
                 };
             };
             /** @description Validation Error */

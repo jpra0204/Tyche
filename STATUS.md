@@ -1,6 +1,6 @@
 # Status
 
-*Last updated: 2026-11-29*
+*Last updated: 2026-11-30*
 
 ## Current phase
 
@@ -123,6 +123,7 @@ Recommended, still: turn on *Automatically delete head branches* in the GitHub r
 - The console, U4 ([ADR-0046](docs/adr/0046-a-local-web-console.md)): the **Research** page, a tab each for walk-forward, sweep, capital and profile comparison: a form that runs the command (every option the CLI has; an empty capital option keeps its default), the run live, and the kind's records with a one-line headline and the report in the page. Checked with records from the runtime tests' helpers, a real `tyche compare-profiles` from the API, and by hand on a scratch workspace (a walk-forward run from the form, every tab's list, a capital report).
 - The console, U5 ([ADR-0046](docs/adr/0046-a-local-web-console.md)): the **Config** page, read-only: the config check's verdict and hash, an `.env` permissions warning, every risk profile checked as the active one beside the guardrails, the strategies with parameters and own limits, the sweeps with their combinations, the market profile, and every loaded file as hashed. Never reads `.env` beyond its permissions. Checked in tests and by hand on a scratch workspace. With it, the console plan (U1 to U5) is done.
 - Console editing, E1 ([ADR-0047](docs/adr/0047-editing-the-config-from-the-console.md), proposed): **Config → Risk** edits a risk profile and creates one from a copy. Each save is checked in a copy of `config/` first, keeps comments (tomlkit), keeps the old file in `config/.history/`, is written atomically and logged; refused while a run is going and, once paper trading has started, without a confirmation. Checked in tests (the adapter, the runtime, the API) and by hand on a scratch workspace (create, a refused edit over a guardrail, an edit with its backup).
+- Console editing, E2 (ADR-0047): **Config → Strategies and sweeps** lists every strategy file (budgeted or not), edits a strategy's `[parameters]` and creates a strategy from a plugin, through the same check, backup and confirmations. The form is drawn from each plugin's parameter model (`GET /api/plugins`); a strategy without a budget is built on its own, so its parameters are checked too; a value already equal is left as written. Checked in tests and by hand on a scratch workspace (an unbudgeted strategy edited with its backup, a strategy created from `buy_and_hold`).
 
 Packages still holding only a docstring: `core.improvement`, `core.agents`, and the LLM adapter.
 
@@ -278,8 +279,8 @@ Two things in the brief's Phase 1 that this plan moves:
 
 | # | PR | Delivers |
 |---|---|---|
-| E1 | Saving and risk profiles (**in review**) | ADR-0047; the saving machinery (check in a copy, backup in `config/.history/`, atomic write, paper confirmation); edit a risk profile and create one from a copy |
-| E2 | Strategies | Edit a strategy's parameters and create a strategy from a plugin, the form built from each plugin's parameter model |
+| E1 | Saving and risk profiles (merged, #61) | ADR-0047; the saving machinery (check in a copy, backup in `config/.history/`, atomic write, paper confirmation); edit a risk profile and create one from a copy |
+| E2 | Strategies (**in review**) | Edit a strategy's parameters and create a strategy from a plugin, the form built from each plugin's parameter model |
 | E3 | Budgets and starting cash | Which strategies run and with what budget; `[backtest] starting_cash` |
 
 ## Carried into later phases
@@ -356,7 +357,7 @@ The honest notes, with what was agreed for each, are in the [system overview, se
 
 ## Next
 
-**Console editing E1 is in review** ([ADR-0047](docs/adr/0047-editing-the-config-from-the-console.md), proposed; merging it accepts it): `make ui`, then `uv run tyche ui`, **Config → Risk**. Then E2 (strategies) and E3 (budgets, starting cash), when you say "Start E2". Phase 2's PR 15 (the scheduler) waits until after E3, with its open decision: APScheduler or cron in the container.
+**Console editing E2 is in review**: `make ui`, then `uv run tyche ui`, **Config → Strategies and sweeps**. Then E3 (budgets and starting cash), when you say "Start E3". Phase 2's PR 15 (the scheduler) waits until after E3, with its open decision: APScheduler or cron in the container.
 
 **PR 14 (the paper run) is merged.** Your first paper run is still to do, with its prerequisites below and in [the paper run](docs/user-guide/10-paper-run.md).
 

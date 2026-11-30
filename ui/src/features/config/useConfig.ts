@@ -1,7 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useApi } from "../../api/context";
-import type { NewRiskProfileForm, RiskProfileForm } from "../../api/types";
+import type {
+  NewRiskProfileForm,
+  NewStrategyForm,
+  RiskProfileForm,
+  StrategyForm,
+} from "../../api/types";
 
 export function useConfig() {
   const api = useApi();
@@ -20,6 +25,25 @@ export function useSaveRiskProfile() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["config"] });
       void queryClient.invalidateQueries({ queryKey: ["status"] });
+    },
+  });
+}
+
+export function usePlugins() {
+  const api = useApi();
+  return useQuery({ queryKey: ["plugins"], queryFn: () => api.getPlugins() });
+}
+
+export function useSaveStrategy() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ name, form }: { name: string | null; form: StrategyForm | NewStrategyForm }) =>
+      name === null ? api.createStrategy(form as NewStrategyForm) : api.saveStrategy(name, form),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["config"] });
+      void queryClient.invalidateQueries({ queryKey: ["status"] });
+      void queryClient.invalidateQueries({ queryKey: ["research"] });
     },
   });
 }

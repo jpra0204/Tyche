@@ -706,32 +706,45 @@ def _load_strategies(
     files: dict[str, StrategyFile] = {}
     for strategy_id in sorted(tyche.strategies):
         path = workspace.strategies_dir / f"{strategy_id}.toml"
-        name = workspace.relative(path)
         if not path.is_file():
             raise ConfigError(
-                f"{tyche_name} gives strategy {strategy_id!r} a budget, but {name} does not exist"
+                f"{tyche_name} gives strategy {strategy_id!r} a budget, but "
+                f"{workspace.relative(path)} does not exist"
             )
-        strategy_file = _read(workspace, path, StrategyFile)
-        files[name] = strategy_file
-        try:
-            limits = (
-                strategy_file.risk.to_domain()
-                if strategy_file.risk is not None
-                else StrategyRiskLimits()
-            )
-        except ValueError as error:
-            raise ConfigError(f"{name}: risk: {error}") from None
-        specs.append(
-            StrategySpec(
-                strategy_id,
-                tyche.strategies[strategy_id],
-                strategy_file.plugin,
-                strategy_file.parameters,
-                name,
-                limits,
-            )
-        )
+        spec, strategy_file = _strategy_spec(workspace, strategy_id, tyche.strategies[strategy_id])
+        files[spec.source] = strategy_file
+        specs.append(spec)
     return tuple(specs), files
+
+
+def read_strategy(workspace: Workspace, strategy_id: str) -> StrategySpec:
+    """``config/strategies/<strategy_id>.toml`` as a spec, budgeted or not, with a budget
+    of 0: for the console to show and check a strategy that does not run (ADR-0047).
+
+    Raises:
+        ConfigError: The file is missing or not a valid strategy file.
+    """
+    return _strategy_spec(workspace, strategy_id, Decimal(0))[0]
+
+
+def _strategy_spec(
+    workspace: Workspace, strategy_id: str, budget: Decimal
+) -> tuple[StrategySpec, StrategyFile]:
+    path = workspace.strategies_dir / f"{strategy_id}.toml"
+    name = workspace.relative(path)
+    strategy_file = _read(workspace, path, StrategyFile)
+    try:
+        limits = (
+            strategy_file.risk.to_domain()
+            if strategy_file.risk is not None
+            else StrategyRiskLimits()
+        )
+    except ValueError as error:
+        raise ConfigError(f"{name}: risk: {error}") from None
+    spec = StrategySpec(
+        strategy_id, budget, strategy_file.plugin, strategy_file.parameters, name, limits
+    )
+    return spec, strategy_file
 
 
 @dataclass(frozen=True, slots=True)

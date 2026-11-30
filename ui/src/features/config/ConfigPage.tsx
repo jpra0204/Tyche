@@ -104,9 +104,9 @@ export function ConfigPage() {
         <div>
           <Title order={2}>Config</Title>
           <Text size="sm" c="dimmed">
-            Risk profiles are edited here (each change checked first, the old file kept);
-            everything else in the workspace's <code>config/</code> folder, by hand, then
-            Refresh. {config.dataUpdatedAt ? `Read ${dateTime(new Date(config.dataUpdatedAt).toISOString())}` : ""}
+            Risk profiles and strategies are edited here (each change checked first, the old
+            file kept); everything else in the workspace's <code>config/</code> folder, by
+            hand, then Refresh. {config.dataUpdatedAt ? `Read ${dateTime(new Date(config.dataUpdatedAt).toISOString())}` : ""}
           </Text>
         </div>
         <Group>
@@ -150,7 +150,12 @@ export function ConfigPage() {
             <RiskTab guardrails={data.guardrails} profiles={data.profiles} paperStarted={data.paper_started ?? false} />
           </Tabs.Panel>
           <Tabs.Panel value="strategies">
-            <StrategiesTab strategies={data.strategies} cash={data.cash_budget} sweeps={data.sweeps} />
+            <StrategiesTab
+              strategies={data.strategies}
+              cash={data.cash_budget}
+              sweeps={data.sweeps}
+              paperStarted={data.paper_started ?? false}
+            />
           </Tabs.Panel>
           <Tabs.Panel value="market">{data.market && <Market market={data.market} />}</Tabs.Panel>
           <Tabs.Panel value="files">
