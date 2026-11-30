@@ -65,6 +65,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/config/risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Profile
+         * @description Create a risk profile from a copy of another, with these limits (ADR-0047).
+         */
+        post: operations["createRiskProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/config/risk/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Profile
+         * @description Change a risk profile's limits: checked first, the old file kept (ADR-0047).
+         */
+        put: operations["saveRiskProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data": {
         parameters: {
             query?: never;
@@ -681,6 +721,31 @@ export interface components {
             order: string | null;
         };
         /**
+         * NewRiskProfileForm
+         * @description A new risk profile: a copy of ``copy_from``, named ``name``, with these limits.
+         */
+        NewRiskProfileForm: {
+            /** Copy From */
+            copy_from: string;
+            /** Daily Loss Limit */
+            daily_loss_limit: string;
+            /** Drawdown Kill */
+            drawdown_kill: string;
+            /** Max Open Positions */
+            max_open_positions: number;
+            /** Max Position Size */
+            max_position_size: string;
+            /** Name */
+            name: string;
+            /**
+             * Paper Confirmed
+             * @default false
+             */
+            paper_confirmed: boolean;
+            /** Risk Per Trade */
+            risk_per_trade: string;
+        };
+        /**
          * OrderView
          * @description One order the last run left working at the broker.
          */
@@ -836,6 +901,30 @@ export interface components {
             reason: string;
         };
         /**
+         * RiskProfileForm
+         * @description A risk profile's five limits, as the page's form sends them.
+         *
+         *     ``paper_confirmed`` says the person saving knows the next paper run trades with the
+         *     change; once paper trading has started, a save without it is refused.
+         */
+        RiskProfileForm: {
+            /** Daily Loss Limit */
+            daily_loss_limit: string;
+            /** Drawdown Kill */
+            drawdown_kill: string;
+            /** Max Open Positions */
+            max_open_positions: number;
+            /** Max Position Size */
+            max_position_size: string;
+            /**
+             * Paper Confirmed
+             * @default false
+             */
+            paper_confirmed: boolean;
+            /** Risk Per Trade */
+            risk_per_trade: string;
+        };
+        /**
          * RiskProfileView
          * @description The active risk profile's limits (ADR-0032).
          */
@@ -896,6 +985,18 @@ export interface components {
              * @enum {string}
              */
             state: "running" | "succeeded" | "failed";
+        };
+        /**
+         * SaveView
+         * @description A change saved: the file, where its previous version is kept, the new hash.
+         */
+        SaveView: {
+            /** Backup */
+            backup: string | null;
+            /** Config Hash */
+            config_hash: string;
+            /** Path */
+            path: string;
         };
         /**
          * SecretsView
@@ -1133,6 +1234,11 @@ export interface components {
             guardrails?: components["schemas"]["GuardrailsView"] | null;
             market?: components["schemas"]["MarketView"] | null;
             /**
+             * Paper Started
+             * @default false
+             */
+            paper_started: boolean;
+            /**
              * Profiles
              * @default []
              */
@@ -1243,6 +1349,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceConfigView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createRiskProfile: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Tyche-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRiskProfileForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveRiskProfile: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Tyche-Token"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiskProfileForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveView"];
                 };
             };
             /** @description Validation Error */

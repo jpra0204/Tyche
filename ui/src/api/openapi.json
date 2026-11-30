@@ -1075,6 +1075,64 @@
         "title": "MoneyCapView",
         "type": "object"
       },
+      "NewRiskProfileForm": {
+        "additionalProperties": false,
+        "description": "A new risk profile: a copy of ``copy_from``, named ``name``, with these limits.",
+        "properties": {
+          "copy_from": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63}$",
+            "title": "Copy From",
+            "type": "string"
+          },
+          "daily_loss_limit": {
+            "pattern": "^(0(\\.[0-9]{1,6})?|1(\\.0{1,6})?)$",
+            "title": "Daily Loss Limit",
+            "type": "string"
+          },
+          "drawdown_kill": {
+            "pattern": "^(0(\\.[0-9]{1,6})?|1(\\.0{1,6})?)$",
+            "title": "Drawdown Kill",
+            "type": "string"
+          },
+          "max_open_positions": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Open Positions",
+            "type": "integer"
+          },
+          "max_position_size": {
+            "pattern": "^(0(\\.[0-9]{1,6})?|1(\\.0{1,6})?)$",
+            "title": "Max Position Size",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "paper_confirmed": {
+            "default": false,
+            "title": "Paper Confirmed",
+            "type": "boolean"
+          },
+          "risk_per_trade": {
+            "pattern": "^(0(\\.[0-9]{1,6})?|1(\\.0{1,6})?)$",
+            "title": "Risk Per Trade",
+            "type": "string"
+          }
+        },
+        "required": [
+          "risk_per_trade",
+          "max_open_positions",
+          "max_position_size",
+          "daily_loss_limit",
+          "drawdown_kill",
+          "name",
+          "copy_from"
+        ],
+        "title": "NewRiskProfileForm",
+        "type": "object"
+      },
       "OrderView": {
         "description": "One order the last run left working at the broker.",
         "properties": {
@@ -1405,6 +1463,52 @@
         "title": "ResumeRequest",
         "type": "object"
       },
+      "RiskProfileForm": {
+        "additionalProperties": false,
+        "description": "A risk profile's five limits, as the page's form sends them.\n\n``paper_confirmed`` says the person saving knows the next paper run trades with the\nchange; once paper trading has started, a save without it is refused.",
+        "properties": {
+          "daily_loss_limit": {
+            "pattern": "^(0(\\.[0-9]{1,6})?|1(\\.0{1,6})?)$",
+            "title": "Daily Loss Limit",
+            "type": "string"
+          },
+          "drawdown_kill": {
+            "pattern": "^(0(\\.[0-9]{1,6})?|1(\\.0{1,6})?)$",
+            "title": "Drawdown Kill",
+            "type": "string"
+          },
+          "max_open_positions": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Open Positions",
+            "type": "integer"
+          },
+          "max_position_size": {
+            "pattern": "^(0(\\.[0-9]{1,6})?|1(\\.0{1,6})?)$",
+            "title": "Max Position Size",
+            "type": "string"
+          },
+          "paper_confirmed": {
+            "default": false,
+            "title": "Paper Confirmed",
+            "type": "boolean"
+          },
+          "risk_per_trade": {
+            "pattern": "^(0(\\.[0-9]{1,6})?|1(\\.0{1,6})?)$",
+            "title": "Risk Per Trade",
+            "type": "string"
+          }
+        },
+        "required": [
+          "risk_per_trade",
+          "max_open_positions",
+          "max_position_size",
+          "daily_loss_limit",
+          "drawdown_kill"
+        ],
+        "title": "RiskProfileForm",
+        "type": "object"
+      },
       "RiskProfileView": {
         "description": "The active risk profile's limits (ADR-0032).",
         "properties": {
@@ -1553,6 +1657,37 @@
           "lines"
         ],
         "title": "RunView",
+        "type": "object"
+      },
+      "SaveView": {
+        "description": "A change saved: the file, where its previous version is kept, the new hash.",
+        "properties": {
+          "backup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backup"
+          },
+          "config_hash": {
+            "title": "Config Hash",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "backup",
+          "config_hash"
+        ],
+        "title": "SaveView",
         "type": "object"
       },
       "SecretsView": {
@@ -2150,6 +2285,11 @@
               }
             ]
           },
+          "paper_started": {
+            "default": false,
+            "title": "Paper Started",
+            "type": "boolean"
+          },
           "profiles": {
             "default": [],
             "items": {
@@ -2351,6 +2491,130 @@
           }
         },
         "summary": "Get Config"
+      }
+    },
+    "/api/config/risk": {
+      "post": {
+        "description": "Create a risk profile from a copy of another, with these limits (ADR-0047).",
+        "operationId": "createRiskProfile",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tyche-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tyche-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRiskProfileForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Profile"
+      }
+    },
+    "/api/config/risk/{name}": {
+      "put": {
+        "description": "Change a risk profile's limits: checked first, the old file kept (ADR-0047).",
+        "operationId": "saveRiskProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63}$",
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tyche-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tyche-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiskProfileForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Profile"
       }
     },
     "/api/data": {

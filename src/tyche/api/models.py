@@ -569,6 +569,7 @@ class WorkspaceConfigView(_Model):
     error: str | None = None
     config_hash: str | None = None
     env_readable_by_others: bool = False
+    paper_started: bool = False
     guardrails: GuardrailsView | None = None
     profiles: list[ProfileCheckView] = []
     strategies: list[StrategyDetailView] = []
@@ -576,3 +577,42 @@ class WorkspaceConfigView(_Model):
     sweeps: list[SweepView] = []
     market: MarketView | None = None
     files: list[ConfigFileView] = []
+
+
+# --- Editing the config (ADR-0047) ------------------------------------------------------
+
+Fraction = Annotated[str, StringConstraints(pattern=r"^(0(\.[0-9]{1,6})?|1(\.0{1,6})?)$")]
+"""A fraction of the account, as typed: ``0.015`` is 1.5%."""
+
+NewName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,39}$")]
+"""A new profile's or strategy's name: it becomes a file name."""
+
+
+class RiskProfileForm(_Request):
+    """A risk profile's five limits, as the page's form sends them.
+
+    ``paper_confirmed`` says the person saving knows the next paper run trades with the
+    change; once paper trading has started, a save without it is refused.
+    """
+
+    risk_per_trade: Fraction
+    max_open_positions: Annotated[int, Field(ge=1, le=100)]
+    max_position_size: Fraction
+    daily_loss_limit: Fraction
+    drawdown_kill: Fraction
+    paper_confirmed: bool = False
+
+
+class NewRiskProfileForm(RiskProfileForm):
+    """A new risk profile: a copy of ``copy_from``, named ``name``, with these limits."""
+
+    name: NewName
+    copy_from: ProfileName
+
+
+class SaveView(_Model):
+    """A change saved: the file, where its previous version is kept, the new hash."""
+
+    path: str
+    backup: str | None
+    config_hash: str

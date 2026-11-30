@@ -31,6 +31,7 @@ from tyche.config import (
     readable_by_others,
 )
 from tyche.core.risk import DEFAULT_RISK_PROFILE
+from tyche.runtime.config_edit import paper_started
 from tyche.runtime.strategies import build_strategies
 
 
@@ -40,6 +41,7 @@ def read_workspace_config(workspace: Workspace) -> WorkspaceConfigView:
         workspace=str(workspace.root),
         valid=False,
         env_readable_by_others=readable_by_others(workspace.env_file),
+        paper_started=paper_started(workspace),
         profiles=_profiles(workspace),
     )
     try:

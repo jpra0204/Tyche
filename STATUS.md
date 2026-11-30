@@ -1,6 +1,6 @@
 # Status
 
-*Last updated: 2026-11-26*
+*Last updated: 2026-11-29*
 
 ## Current phase
 
@@ -122,6 +122,7 @@ Recommended, still: turn on *Automatically delete head branches* in the GitHub r
 - The console, U3 ([ADR-0046](docs/adr/0046-a-local-web-console.md)): the **Paper** page. `tyche paper run`, `tyche kill` and `tyche resume` run from the page after a confirmation dialog (flatten needs a second tick; resume lists what it lifts); their requests must carry `confirmed: true`, and `kill` and `resume` run with `--yes`. It shows readiness, what stops trading, the account, the last cycle's two reconciliations from the journal, and the latest alerts from the logs with their delivery. Kill and resume checked end to end in tests and by hand on a scratch workspace; the real paper cycle only with a stand-in, never against IB Gateway.
 - The console, U4 ([ADR-0046](docs/adr/0046-a-local-web-console.md)): the **Research** page, a tab each for walk-forward, sweep, capital and profile comparison: a form that runs the command (every option the CLI has; an empty capital option keeps its default), the run live, and the kind's records with a one-line headline and the report in the page. Checked with records from the runtime tests' helpers, a real `tyche compare-profiles` from the API, and by hand on a scratch workspace (a walk-forward run from the form, every tab's list, a capital report).
 - The console, U5 ([ADR-0046](docs/adr/0046-a-local-web-console.md)): the **Config** page, read-only: the config check's verdict and hash, an `.env` permissions warning, every risk profile checked as the active one beside the guardrails, the strategies with parameters and own limits, the sweeps with their combinations, the market profile, and every loaded file as hashed. Never reads `.env` beyond its permissions. Checked in tests and by hand on a scratch workspace. With it, the console plan (U1 to U5) is done.
+- Console editing, E1 ([ADR-0047](docs/adr/0047-editing-the-config-from-the-console.md), proposed): **Config → Risk** edits a risk profile and creates one from a copy. Each save is checked in a copy of `config/` first, keeps comments (tomlkit), keeps the old file in `config/.history/`, is written atomically and logged; refused while a run is going and, once paper trading has started, without a confirmation. Checked in tests (the adapter, the runtime, the API) and by hand on a scratch workspace (create, a refused edit over a guardrail, an edit with its backup).
 
 Packages still holding only a docstring: `core.improvement`, `core.agents`, and the LLM adapter.
 
@@ -269,7 +270,17 @@ Two things in the brief's Phase 1 that this plan moves:
 | U2 | Runs (merged, #56) | Running a command from the page as a `tyche` subprocess, one at a time, its output live; **Data** (fetch) and **Backtest** forms; the list of past runs, each report opened in the page |
 | U3 | Paper (merged, #57) | **Paper**: run the cycle (with confirmation), the account from the latest checkpoint (cash, positions, working orders), both reconciliations, the alerts; the kill switch and resume, each confirmed |
 | U4 | Research (merged, #58) | Forms for walk-forward, sweeps, capital and profile comparison, and their reports |
-| U5 | Config, read-only (**in review**) | Profiles, strategies, guardrails and the market profile as pages, with the config check's messages. Editing comes later, with its own ADR |
+| U5 | Config, read-only (merged, #59) | Profiles, strategies, guardrails and the market profile as pages, with the config check's messages. Editing comes later, with its own ADR |
+
+## Console editing plan (agreed 2026-11-29)
+
+*Asked for by Pablo on 2026-11-29, walking through the console; scope chosen with him the same day. [ADR-0047](docs/adr/0047-editing-the-config-from-the-console.md), proposed in E1.* Edit from the Config page what a backtest experiment changes; the guardrails, the holdout, the market profile and the costs stay file-only. Every save is checked first, keeps the file's comments and its previous version, waits for any run, and asks for a confirmation once paper trading has started. One new dependency, tomlkit (MIT, free).
+
+| # | PR | Delivers |
+|---|---|---|
+| E1 | Saving and risk profiles (**in review**) | ADR-0047; the saving machinery (check in a copy, backup in `config/.history/`, atomic write, paper confirmation); edit a risk profile and create one from a copy |
+| E2 | Strategies | Edit a strategy's parameters and create a strategy from a plugin, the form built from each plugin's parameter model |
+| E3 | Budgets and starting cash | Which strategies run and with what budget; `[backtest] starting_cash` |
 
 ## Carried into later phases
 
@@ -345,7 +356,7 @@ The honest notes, with what was agreed for each, are in the [system overview, se
 
 ## Next
 
-**Console U5 is in review**: `make ui`, then `uv run tyche ui` ([the console](docs/user-guide/11-the-console.md)). The **Config** page shows your configuration read-only. Once it merges, the console plan (U1 to U5) is done, and next, as you decided on 2026-11-26, is Phase 2's PR 15 (the scheduler), when you say "Start PR 15".
+**Console editing E1 is in review** ([ADR-0047](docs/adr/0047-editing-the-config-from-the-console.md), proposed; merging it accepts it): `make ui`, then `uv run tyche ui`, **Config → Risk**. Then E2 (strategies) and E3 (budgets, starting cash), when you say "Start E2". Phase 2's PR 15 (the scheduler) waits until after E3, with its open decision: APScheduler or cron in the container.
 
 **PR 14 (the paper run) is merged.** Your first paper run is still to do, with its prerequisites below and in [the paper run](docs/user-guide/10-paper-run.md).
 

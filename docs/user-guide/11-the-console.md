@@ -2,7 +2,7 @@
 
 A page in your browser to see your workspace and, as it grows, to run Tyche from it. It runs on your Mac only. Design: [ADR-0046](../adr/0046-a-local-web-console.md).
 
-> **Today (console PR U5)** it has six pages: **Status** and **Config** read; **Data**, **Backtests** and **Research** run `tyche data fetch`, `tyche backtest`, `tyche walk-forward`, `tyche sweep`, `tyche capital` and `tyche compare-profiles` and show their reports; **Paper** runs the paper cycle, the kill switch and resume. The configuration is edited in its files, by hand; editing from the page would come later, with its own decision.
+> **Today (console PR E1)** it has six pages: **Status** and **Config** read (and Config edits risk profiles); **Data**, **Backtests** and **Research** run `tyche data fetch`, `tyche backtest`, `tyche walk-forward`, `tyche sweep`, `tyche capital` and `tyche compare-profiles` and show their reports; **Paper** runs the paper cycle, the kill switch and resume. The configuration is edited in its files, by hand; editing from the page would come later, with its own decision.
 
 ## Open it
 
@@ -96,7 +96,7 @@ The dialogs are the same questions the commands ask in the terminal; the page an
 
 ### The Config page
 
-Your configuration as Tyche reads it, **read-only**: edit the files in the workspace's `config/` folder, then press **Refresh**.
+Your configuration as Tyche reads it. **Risk profiles can be edited here** (since E1); everything else is still edited in the workspace's `config/` folder, by hand, then **Refresh**.
 
 | Tab | Shows |
 |---|---|
@@ -107,6 +107,14 @@ Your configuration as Tyche reads it, **read-only**: edit the files in the works
 | **Files as loaded** | Every setting of every file Tyche loaded, exactly as hashed: what a run record stores |
 
 `.env` is never shown, only whether other users can read it; the Status page says which secrets are set.
+
+**Editing a risk profile** ([ADR-0047](../adr/0047-editing-the-config-from-the-console.md)): on **Risk**, **Edit** above a profile, or **New profile** to start from a copy of one. The values are fractions, as the file holds them (`0.015` is 1.5%); each field shows its percent and its guardrail.
+
+- **Checked first.** Nothing is written unless the whole configuration passes `tyche config check` with the change; if not, you see why, and the file is untouched.
+- **Comments kept.** Only the values change.
+- **Undo.** The file as it was is kept in `config/.history/<time>-risk-<name>.toml`. To undo, copy it back over `config/risk/<name>.toml`.
+- **Paper.** Once paper trading has started, the dialog asks you to tick *I know the next paper run uses this*: the next `tyche paper run --risk-profile <name>` trades with it. Experiment in a sandbox workspace instead (`uv run tyche init --home ~/tyche-sandbox`).
+- Not while a command is running, and never the guardrails or the holdout: those stay file-only.
 
 ## The key in the address
 

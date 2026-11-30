@@ -77,6 +77,9 @@ All notable changes to Tyche are recorded here. The format follows [Keep a Chang
 - `GET /api/research` (the sweeps in `config/sweeps/` and `tyche capital`'s defaults), `GET /api/studies/{kind}` and `GET /api/studies/{kind}/{id}/report`, for `walk_forward`, `sweep`, `capital` and `profiles`.
 - The console, U5 (ADR-0046): the **Config** page, read-only. **Check**: `tyche config check`'s verdict under `default` (strategies built), the config hash, and a warning when other users can read `.env`. **Risk**: every profile in `config/risk/` checked as the active one, side by side with the guardrails, and the money caps. **Strategies and sweeps**: each strategy's plugin, file, budget, parameters and own limits; each sweep's grid and number of combinations, or why it cannot run. **Market**: the market profile in short, the starting cash, the holdout and when costs were checked. **Files as loaded**: every setting by file, exactly as hashed. `.env` is never read beyond its permissions. Editing comes later, with its own ADR.
 - `GET /api/config`.
+- Editing the configuration from the console, E1 ([ADR-0047](docs/adr/0047-editing-the-config-from-the-console.md), proposed): **Config → Risk** edits a risk profile's five limits and creates a profile from a copy of another. A save is checked first in a copy of `config/` as `tyche config check --risk-profile` checks it, and written only if it passes; only the values change (comments kept); the previous file is kept in `config/.history/`; the write is atomic and logged. Refused while a command runs, and, once paper trading has started, without a confirmation. `PUT /api/config/risk/{name}`, `POST /api/config/risk`; `paper_started` in `GET /api/config`.
+- New dependency: `tomlkit` 0.15.3 (MIT), in a new adapter `tyche.adapters.config_files`; an import contract keeps it there. `tyche.runtime.config_edit`.
+- Learning note: check in a copy, then swap.
 
 ### Changed
 
