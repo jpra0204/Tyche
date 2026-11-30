@@ -544,6 +544,8 @@ class MarketView(_Model):
     rebalance_band: str
     price_buffer: str
     starting_cash: str
+    starting_cash_amount: str
+    currency: str
     holdout_starts: date
     costs_checked_on: date
 
@@ -696,3 +698,24 @@ class PluginsView(_Model):
     plugins: list[PluginView]
     candidates: list[CandidateView]
     error: str | None = None
+
+
+# --- Editing budgets and starting cash (E3) ---------------------------------------------
+
+Budget = Annotated[str, StringConstraints(pattern=r"^(0\.[0-9]{1,6}|1(\.0{1,6})?)$")]
+"""A budget, as typed: a fraction of equity above 0 and at most 1."""
+
+
+class BudgetsForm(_Request):
+    """Every strategy that runs, with its budget: ``[strategies]`` becomes exactly this.
+    A strategy left out stops running; its file stays."""
+
+    budgets: Annotated[dict[ProfileName, Budget], Field(max_length=50)]
+    paper_confirmed: bool = False
+
+
+class StartingCashForm(_Request):
+    """The backtests' starting cash, in the market profile's currency. It does not touch
+    the paper or live account, so it needs no paper confirmation."""
+
+    amount: Amount

@@ -166,6 +166,8 @@ def _market(config: TycheConfig) -> MarketView:
         rebalance_band=str(profile.execution.rebalance_band),
         price_buffer=str(profile.execution.price_buffer),
         starting_cash=str(config.backtest.starting_cash),
+        starting_cash_amount=str(config.backtest.starting_cash.amount),
+        currency=str(config.backtest.starting_cash.currency),
         holdout_starts=config.backtest.holdout_starts,
         costs_checked_on=config.costs.checked_on,
     )

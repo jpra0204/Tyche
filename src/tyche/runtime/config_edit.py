@@ -13,14 +13,15 @@ Every save follows the same three steps:
    one is written atomically. The save is logged.
 
 E1 saves risk profiles (edit, and create from a copy); E2 strategies (edit parameters,
-and create from a plugin). E3 adds budgets and the starting cash through the same steps.
+and create from a plugin); E3 the budgets and the backtests' starting cash.
 """
 
 import logging
 import re
 import shutil
 import tempfile
-from collections.abc import Mapping
+import tomllib
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -184,6 +185,56 @@ def save_strategy(
     )
 
 
+def save_budgets(
+    workspace: Workspace, budgets: Mapping[str, Decimal], *, clock: Clock
+) -> SaveOutcome:
+    """Set which strategies run, and each one's budget: ``[strategies]`` in
+    ``config/tyche.toml`` becomes exactly ``budgets``. A strategy left out stops running;
+    its file stays. The check refuses budgets above 1 in total, a budget of 0, a strategy
+    with no file, and none at all.
+
+    Raises:
+        ConfigEditError: The check refuses the budgets.
+    """
+    path = workspace.tyche_config
+    current = load_strategy_ids(workspace)
+    values = {strategy_id: str(budget) for strategy_id, budget in budgets.items()}
+    removed = [strategy_id for strategy_id in current if strategy_id not in budgets]
+    text = _set(path, values, table="strategies", remove=removed)
+    keys: dict[str, str | None] = {f"strategies.{key}": value for key, value in values.items()}
+    keys.update({f"strategies.{key}": None for key in removed})
+    return _save(workspace, path, text, profile=DEFAULT_RISK_PROFILE, keys=keys, clock=clock)
+
+
+def save_starting_cash(workspace: Workspace, amount: Decimal, *, clock: Clock) -> SaveOutcome:
+    """Set ``[backtest] starting_cash``, in the market profile's currency. Only that key
+    changes: ``holdout_starts``, in the same table, is never written from here.
+
+    Raises:
+        ConfigEditError: The check refuses the amount.
+    """
+    path = workspace.tyche_config
+    text = _set(path, {"starting_cash": str(amount)}, table="backtest")
+    return _save(
+        workspace,
+        path,
+        text,
+        profile=DEFAULT_RISK_PROFILE,
+        keys={"backtest.starting_cash": str(amount)},
+        clock=clock,
+    )
+
+
+def load_strategy_ids(workspace: Workspace) -> list[str]:
+    """The ids under ``[strategies]`` in ``config/tyche.toml`` as written, valid or not."""
+    try:
+        data = tomllib.loads(workspace.tyche_config.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        raise ConfigEditError(f"config/tyche.toml cannot be read: {error}") from None
+    strategies = data.get("strategies", {})
+    return list(strategies) if isinstance(strategies, dict) else []
+
+
 def _seed(name: str, plugin: str, clock: Clock) -> str:
     """A new strategy file's first lines: what it is, and how it comes to run."""
     return (
@@ -197,9 +248,14 @@ def _seed(name: str, plugin: str, clock: Clock) -> str:
     )
 
 
-def _set(source: Path, values: Mapping[str, ParameterValue], table: str | None = None) -> str:
+def _set(
+    source: Path,
+    values: Mapping[str, ParameterValue],
+    table: str | None = None,
+    remove: Iterable[str] = (),
+) -> str:
     try:
-        return set_values(source.read_text(encoding="utf-8"), values, table=table)
+        return set_values(source.read_text(encoding="utf-8"), values, table=table, remove=remove)
     except TomlEditError as error:
         raise ConfigEditError(f"{source.name}: {error}") from None
 

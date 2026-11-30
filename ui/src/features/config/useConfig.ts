@@ -2,9 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useApi } from "../../api/context";
 import type {
+  BudgetsForm,
+  StartingCashForm,
   NewRiskProfileForm,
   NewStrategyForm,
   RiskProfileForm,
+  SaveView,
   StrategyForm,
 } from "../../api/types";
 
@@ -46,4 +49,25 @@ export function useSaveStrategy() {
       void queryClient.invalidateQueries({ queryKey: ["research"] });
     },
   });
+}
+
+function useConfigSave<F>(save: (form: F) => Promise<SaveView>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: save,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["config"] });
+      void queryClient.invalidateQueries({ queryKey: ["status"] });
+    },
+  });
+}
+
+export function useSaveBudgets() {
+  const api = useApi();
+  return useConfigSave((form: BudgetsForm) => api.saveBudgets(form));
+}
+
+export function useSaveStartingCash() {
+  const api = useApi();
+  return useConfigSave((form: StartingCashForm) => api.saveStartingCash(form));
 }

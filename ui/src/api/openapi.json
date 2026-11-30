@@ -320,6 +320,33 @@
         "title": "BacktestSummary",
         "type": "object"
       },
+      "BudgetsForm": {
+        "additionalProperties": false,
+        "description": "Every strategy that runs, with its budget: ``[strategies]`` becomes exactly this.\nA strategy left out stops running; its file stays.",
+        "properties": {
+          "budgets": {
+            "maxProperties": 50,
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63}$": {
+                "pattern": "^(0\\.[0-9]{1,6}|1(\\.0{1,6})?)$",
+                "type": "string"
+              }
+            },
+            "title": "Budgets",
+            "type": "object"
+          },
+          "paper_confirmed": {
+            "default": false,
+            "title": "Paper Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "budgets"
+        ],
+        "title": "BudgetsForm",
+        "type": "object"
+      },
       "CandidateView": {
         "description": "An instrument the market profile offers, for a strategy to name.",
         "properties": {
@@ -1067,6 +1094,10 @@
             "title": "Costs Checked On",
             "type": "string"
           },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
           "holdout_starts": {
             "format": "date",
             "title": "Holdout Starts",
@@ -1087,6 +1118,10 @@
           "starting_cash": {
             "title": "Starting Cash",
             "type": "string"
+          },
+          "starting_cash_amount": {
+            "title": "Starting Cash Amount",
+            "type": "string"
           }
         },
         "required": [
@@ -1098,6 +1133,8 @@
           "rebalance_band",
           "price_buffer",
           "starting_cash",
+          "starting_cash_amount",
+          "currency",
           "holdout_starts",
           "costs_checked_on"
         ],
@@ -1975,6 +2012,22 @@
         "title": "SecretsView",
         "type": "object"
       },
+      "StartingCashForm": {
+        "additionalProperties": false,
+        "description": "The backtests' starting cash, in the market profile's currency. It does not touch\nthe paper or live account, so it needs no paper confirmation.",
+        "properties": {
+          "amount": {
+            "pattern": "^[0-9]{1,9}(\\.[0-9]{1,2})?$",
+            "title": "Amount",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "title": "StartingCashForm",
+        "type": "object"
+      },
       "StatusView": {
         "description": "Everything the Status page shows.",
         "properties": {
@@ -2794,6 +2847,63 @@
         "summary": "Get Config"
       }
     },
+    "/api/config/budgets": {
+      "put": {
+        "description": "Set which strategies run and each one's budget (ADR-0047).",
+        "operationId": "saveBudgets",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tyche-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tyche-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetsForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Strategy Budgets"
+      }
+    },
     "/api/config/risk": {
       "post": {
         "description": "Create a risk profile from a copy of another, with these limits (ADR-0047).",
@@ -2916,6 +3026,63 @@
           }
         },
         "summary": "Save Profile"
+      }
+    },
+    "/api/config/starting-cash": {
+      "put": {
+        "description": "Set the backtests' starting cash; never the holdout (ADR-0047).",
+        "operationId": "saveStartingCash",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tyche-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tyche-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartingCashForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Backtest Cash"
       }
     },
     "/api/config/strategies": {

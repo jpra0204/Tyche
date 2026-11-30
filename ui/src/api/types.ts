@@ -55,3 +55,5 @@ export type CandidateView = Schemas["CandidateView"];
 export type StrategyForm = Schemas["StrategyForm"];
 export type NewStrategyForm = Schemas["NewStrategyForm"];
 export type InstrumentRef = Schemas["InstrumentRef"];
+export type BudgetsForm = Schemas["BudgetsForm"];
+export type StartingCashForm = Schemas["StartingCashForm"];

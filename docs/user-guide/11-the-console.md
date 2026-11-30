@@ -2,7 +2,7 @@
 
 A page in your browser to see your workspace and, as it grows, to run Tyche from it. It runs on your Mac only. Design: [ADR-0046](../adr/0046-a-local-web-console.md).
 
-> **Today (console PR E2)** it has six pages: **Status** and **Config** read (and Config edits risk profiles and strategies); **Data**, **Backtests** and **Research** run `tyche data fetch`, `tyche backtest`, `tyche walk-forward`, `tyche sweep`, `tyche capital` and `tyche compare-profiles` and show their reports; **Paper** runs the paper cycle, the kill switch and resume. The configuration is edited in its files, by hand; editing from the page would come later, with its own decision.
+> **Today (console PR E3)** it has six pages: **Status** reads; **Config** reads and edits what a backtest experiment changes (risk profiles, strategies, budgets, starting cash); **Data**, **Backtests** and **Research** run `tyche data fetch`, `tyche backtest`, `tyche walk-forward`, `tyche sweep`, `tyche capital` and `tyche compare-profiles` and show their reports; **Paper** runs the paper cycle, the kill switch and resume. The configuration is edited in its files, by hand; editing from the page would come later, with its own decision.
 
 ## Open it
 
@@ -96,7 +96,7 @@ The dialogs are the same questions the commands ask in the terminal; the page an
 
 ### The Config page
 
-Your configuration as Tyche reads it. **Risk profiles and strategies can be edited here** (E1, E2); everything else is still edited in the workspace's `config/` folder, by hand, then **Refresh**.
+Your configuration as Tyche reads it. **Risk profiles, strategies, budgets and the backtests' starting cash can be edited here** (E1 to E3). The guardrails, the holdout date, the market profile and the costs stay in their files, by hand, then **Refresh**.
 
 | Tab | Shows |
 |---|---|
@@ -120,9 +120,13 @@ Your configuration as Tyche reads it. **Risk profiles and strategies can be edit
 
 - The fields come from the plugin itself: numbers, decimals (`2.5`), a choice, and instruments picked from the market profile's candidates. A strategy that holds one fund (`buy_and_hold`) shows one **Instrument** choice.
 - Only `[parameters]` changes; the plugin, the budget and any `[risk]` table stay as they are.
-- **New strategy:** a name, a plugin, its parameters. It does not run until it has a budget: for now, add `<name> = "0.5"` (or similar) under `[strategies]` in `config/tyche.toml`; budgets come to the page in E3.
+- **New strategy:** a name, a plugin, its parameters. It does not run until it has a budget: give it one with **Budgets…**.
 - The same check, backup (`config/.history/<time>-strategies-<name>.toml`) and paper confirmation as a risk profile.
 - **Mind the trial count.** Changing parameters after seeing a backtest, then testing again, fits the strategy to the past. To compare settings honestly, use a sweep (**Research → Sweep**), which counts every try.
+
+**Budgets** (**Strategies and sweeps → Budgets…**): tick the strategies that run and give each a budget, a fraction of the account (`0.5` is 50%). The dialog shows the total and the cash left; together at most 100%. An unticked strategy stops running; its file stays. Once paper trading has started, it asks you to confirm.
+
+**Starting cash** (**Market → Starting cash → Edit**): what every backtest starts from, in the profile's currency. Set it to the account you will really trade, so backtests show what costs do at that size. It does not touch the paper account, so it needs no paper confirmation. The holdout date beside it in the file is never changed from here.
 
 ## The key in the address
 
